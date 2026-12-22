@@ -5,10 +5,10 @@ import {
   clamp, createRandom, mix, noise, plateHeight, smooth, thickness,
 } from './shapes.ts'
 
-const RAW = new Color('#efbd5c')
-const GOLD = new Color('#d18a2c')
-const BROWN = new Color('#935016')
-const CRUST = new Color('#50250b')
+const RAW = new Color('#f6d467')
+const GOLD = new Color('#e2a236')
+const BROWN = new Color('#a8551a')
+const CRUST = new Color('#4d200b')
 
 /** From barely fried (0) to nearly burnt (1). */
 function friedColor(amount: number, target = new Color()): Color {
@@ -71,17 +71,21 @@ export function createPuffer(shape: number): BufferGeometry {
     if (share >= 1) return -(share - 1) * 0.14
     return side * (half * thickness(share) + lumps(x + side * 5, z) * (1 - share ** 8))
   }
-  // Fried unevenly: pale spots, dark spots, and always darker towards the edge.
-  const fried = (x: number, z: number, side: 1 | -1) =>
-    0.31 + noise.noise(x * 2.4 + side * 3, z * 2.4 + shift, 6.6) * 0.5 + noise.noise(x * 9 + shift, z * 9, 2.1 * side) * 0.24
-    + smooth(0.68, 1, shareAt(x, z)) * 0.54
+  // Yellow potato in the middle, brown patches where it touched the pan, and a thin, dark, crisp edge.
+  const fried = (x: number, z: number, side: 1 | -1) => {
+    const broad = noise.noise(x * 2.7 + side * 3, z * 2.7 + shift, 6.6)
+    const fine = noise.noise(x * 7.5 + shift, z * 7.5, 2.1 * side)
+    const share = shareAt(x, z) + fine * 0.09 + broad * 0.08
+    return 0.07 + smooth(0.04, 0.4, broad + fine * 0.45) * 0.42 + fine * 0.1
+      + noise.noise(x * 19, z * 19 + shift, 5.2) * 0.12 + smooth(0.7, 0.9, share) * 0.32 + smooth(0.88, 1.03, share) * 0.4
+  }
 
   const mesh = new MeshBuilder()
   const color = new Color()
 
   // The patty: rings from the middle of the top over the edge to the middle of the underside.
-  const columns = 64
-  const rings = 11
+  const columns = 96
+  const rings = 18
   for (let ring = 0; ring <= rings * 2; ring++) {
     const side = ring <= rings ? 1 : -1
     const share = side === 1 ? (ring / rings) ** 0.75 : (2 - ring / rings) ** 0.75
@@ -113,7 +117,7 @@ export function createPuffer(shape: number): BufferGeometry {
       const arch = Math.sin(t * Math.PI)
       const thick = width * (0.6 + 0.4 * arch ** 0.4)
       const y = height(px, pz, side) + side * (lift * arch - width * 0.5 * (1 - arch))
-      friedColor(amount + smooth(0.8, 1.12, shareAt(px, pz)) * 0.38 + (1 - arch) * 0.12, color)
+      friedColor(amount + smooth(0.8, 1.12, shareAt(px, pz)) * 0.34 + (1 - arch) * 0.08, color)
       for (let corner = 0; corner < sides; corner++) {
         const around = -corner / sides * TAU
         const across = Math.cos(around) * thick
@@ -131,7 +135,7 @@ export function createPuffer(shape: number): BufferGeometry {
       const x = Math.cos(angle) * share * outline(angle)
       const z = Math.sin(angle) * share * outline(angle)
       const length = mix(0.1, 0.27, random()) * (1 - 0.55 * smooth(0.65, 0.95, share))
-      const amount = fried(x, z, side) - 0.2 + (random() - 0.5) * 0.4
+      const amount = fried(x, z, side) - 0.05 + (random() - 0.5) * 0.26
       shred(x, z, side, angle + Math.PI / 2 + (random() - 0.5) * 2.6, length, mix(0.016, 0.029, random()), mix(0, 0.018, random()), amount)
     }
   }
@@ -142,7 +146,7 @@ export function createPuffer(shape: number): BufferGeometry {
     const direction = angle + (random() < 0.5 ? 1 : -1) * mix(0.5, 1.5, random())
     shred(
       Math.cos(angle) * share * outline(angle), Math.sin(angle) * share * outline(angle), 1,
-      direction, mix(0.05, 0.1, random()), mix(0.017, 0.028, random()), mix(0, 0.01, random()), mix(0.25, 0.6, random()),
+      direction, mix(0.05, 0.1, random()), mix(0.017, 0.028, random()), mix(0, 0.01, random()), mix(0.45, 0.8, random()),
     )
   }
   return mesh.build()

@@ -208,7 +208,7 @@ export class Stage {
     const crustShadow = bendable(new MeshDepthMaterial())
     const glaze = new MeshPhysicalMaterial({ vertexColors: true, roughness: 0.55, clearcoat: 0.2, clearcoatRoughness: 0.35 })
     this.mash = new MeshPhysicalMaterial({ vertexColors: true, roughness: 0.45, clearcoat: 0.45, clearcoatRoughness: 0.3 })
-    const spoonful = new MeshPhysicalMaterial({ color: '#e3d8ad', roughness: 0.45, clearcoat: 0.45, clearcoatRoughness: 0.3 })
+    const spoonful = new MeshPhysicalMaterial({ color: '#e1d098', roughness: 0.45, clearcoat: 0.45, clearcoatRoughness: 0.3 })
     this.materials = [crust, crustShadow, glaze, this.mash, spoonful, table.material]
 
     this.plateCopies = new Copies(this.scene, createPlate(), glaze)
@@ -304,8 +304,8 @@ export class Stage {
       id, pile, puddle, sauce,
       turn: new Quaternion().setFromAxisAngle(UP, mix(-0.75, 0.55, random())),
       tints: pile.drops.map(() => {
-        const shade = mix(0.68, 1.2, random())
-        return new Color(shade, shade * mix(0.95, 1.02, random()), shade * mix(0.9, 1.05, random()))
+        const shade = mix(0.84, 1.1, random())
+        return new Color(shade, shade * mix(0.9, 1.02, random()), shade * mix(0.82, 1.05, random()))
       }),
       count: 0, settled: 0, frame: 0, poured: 0, spread: 0, heap: 0, pour: null, shown: '',
       from: new Vector3(NaN), to: new Vector3(NaN), movedAt: -Infinity,

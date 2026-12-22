@@ -4,8 +4,8 @@ import { PILE_SPOT, PLATE_RADIUS, SAUCE_SPOT, TAU, clamp, noise, plateHeight, sm
 
 const COLUMNS = 72
 const RINGS = 22
-const LIGHT = new Color('#e3d8ad')
-const DARK = new Color('#c2ad72')
+const LIGHT = new Color('#e1d098')
+const DARK = new Color('#bb9f63')
 
 /** Thick sauce spreads more than it rises. */
 const volumeOf = (spoons: number) => 0.062 * spoons ** 0.86
