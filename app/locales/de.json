@@ -1,0 +1,153 @@
+{
+  "loading": "Wird geladen …",
+  "error": {
+    "loadFailed": "Der Stand lässt sich gerade nicht laden. Die App versucht es weiter.",
+    "offline": "Keine Verbindung. Der Stand ist vielleicht veraltet.",
+    "notSaved": "Nicht gespeichert. Prüf die Verbindung.",
+    "pufferNotSaved": "Nicht gezählt: Puffer für {name}",
+    "tryAgain": "Nochmal"
+  },
+  "notFound": {
+    "title": "Diese Seite gibt es nicht"
+  },
+  "time": {
+    "justNow": "gerade eben",
+    "minutesAgo": "vor {n}\u00a0min",
+    "hoursAgo": "vor {n}\u00a0h",
+    "daysAgo": "vor {n} Tagen",
+    "minutes": "{n}\u00a0min",
+    "hoursMinutes": "{h}\u00a0h\u00a0{m}\u00a0min"
+  },
+  "stats": {
+    "puffers": "{n} Puffer",
+    "weight": "{n}\u00a0kg",
+    "kcal": "{n}\u00a0kcal",
+    "withMash": "{weight} und {kcal} mit Apfelmus"
+  },
+  "next": {
+    "title": "Nächster Puffer für",
+    "short": "Dran:",
+    "waiting": "wartet seit {time}",
+    "show": "{name} am Tisch zeigen"
+  },
+  "guest": {
+    "count": "Puffer für {name} zählen, bisher {n}",
+    "takeBack": "Letzten Puffer von {name} zurücknehmen",
+    "options": "Optionen für {name}",
+    "nothingYet": "noch nichts",
+    "break": "Pause, {n}\u00a0min",
+    "out": "ist satt"
+  },
+  "guestDialog": {
+    "startBreak": "10 min Pause",
+    "endBreak": "Pause beenden",
+    "markOut": "Ist satt",
+    "bringBack": "Isst wieder mit",
+    "save": "Speichern",
+    "remove": "Gast löschen",
+    "removeText": "{name} wird gelöscht. Das lässt sich nicht rückgängig machen. | {name} und 1 Puffer werden gelöscht. Das lässt sich nicht rückgängig machen. | {name} und {n} Puffer werden gelöscht. Das lässt sich nicht rückgängig machen."
+  },
+  "dialog": {
+    "cancel": "Abbrechen",
+    "close": "Schließen"
+  },
+  "fields": {
+    "name": "Name",
+    "gender": "Geschlecht",
+    "female": "Frau",
+    "male": "Mann",
+    "noGender": "Keine Angabe",
+    "genderHint": "Frauen werden etwas früher für den nächsten Puffer vorgeschlagen."
+  },
+  "addGuest": {
+    "open": "Neuer Gast",
+    "submit": "Hinzufügen",
+    "nameTaken": "{name} sitzt schon am Tisch. Nimm zum Beispiel „{name} B.“, damit man beide unterscheiden kann.",
+    "added": "{name} sitzt jetzt am Tisch."
+  },
+  "empty": {
+    "title": "Noch keine Gäste",
+    "text": "Trag alle ein, die mitessen. Danach tippst du für jeden Puffer auf den Teller.",
+    "addRegulars": "Übliche Runde eintragen ({n})"
+  },
+  "move": {
+    "start": "Sitzordnung",
+    "done": "Fertig",
+    "pickGuest": "Erst den Gast antippen, dann den neuen Platz. Ziehen geht auch.",
+    "pickSeat": "Wohin mit {name}? Tipp auf den neuen Platz.",
+    "freeSeat": "frei"
+  },
+  "toast": {
+    "counted": "Puffer Nr. {n} für {name}",
+    "undo": "Rückgängig",
+    "takenBack": "1 Puffer von {name} zurückgenommen"
+  },
+  "frozen": {
+    "notice": "Das Zählen ist beendet.",
+    "resume": "Weiterzählen"
+  },
+  "leftOver": {
+    "notice": "Dieser Stand ist vom {date}."
+  },
+  "menu": {
+    "title": "Menü",
+    "openDisplay": "Anzeige öffnen",
+    "openDisplayHint": "Das Rennen für den Fernseher",
+    "stop": "Zählen beenden",
+    "stopHint": "Die Anzeige zeigt dann das Endergebnis.",
+    "resumeHint": "Die Teller lassen sich wieder antippen.",
+    "shared": "Jedes Gerät, das diese Seite öffnet, zeigt und ändert denselben Stand.",
+    "thisBrowserOnly": "Der Stand bleibt in diesem Browser. Andere Geräte sehen ihn nicht."
+  },
+  "newRound": {
+    "open": "Neue Runde",
+    "hint": "Alle fangen wieder bei 0 an.",
+    "title": "Neue Runde?",
+    "text": "Bisher ist kein Puffer gezählt. Alle Gäste bleiben am Tisch. | 1 Puffer wird gelöscht. Alle Gäste bleiben am Tisch. Das lässt sich nicht rückgängig machen. | {n} Puffer werden gelöscht. Alle Gäste bleiben am Tisch. Das lässt sich nicht rückgängig machen.",
+    "confirm": "Neue Runde"
+  },
+  "deleteAll": {
+    "open": "Alles löschen",
+    "hint": "Entfernt alle Gäste und alle Puffer.",
+    "title": "Alles löschen?",
+    "text": "Alle Gäste werden gelöscht. Das lässt sich nicht rückgängig machen. | Alle Gäste und 1 Puffer werden gelöscht. Das lässt sich nicht rückgängig machen. | Alle Gäste und {n} Puffer werden gelöscht. Das lässt sich nicht rückgängig machen.",
+    "confirm": "Alles löschen"
+  },
+  "headline": {
+    "noGuests": "Noch keine Gäste",
+    "noPuffers": "Wer isst den ersten Puffer?",
+    "nobodyAte": "Niemand hat einen Puffer gegessen",
+    "live": {
+      "leader": "{name} führt mit {n} Puffern | {name} führt mit 1 Puffer | {name} führt mit {n} Puffern",
+      "tieTwo": "{a} und {b} führen mit je {n} Puffern | {a} und {b} führen mit je 1 Puffer | {a} und {b} führen mit je {n} Puffern",
+      "tieMany": "{guests} Gäste führen mit je {n} Puffern | {guests} Gäste führen mit je 1 Puffer | {guests} Gäste führen mit je {n} Puffern"
+    },
+    "final": {
+      "leader": "{name} gewinnt mit {n} Puffern | {name} gewinnt mit 1 Puffer | {name} gewinnt mit {n} Puffern",
+      "tieTwo": "{a} und {b} gewinnen mit je {n} Puffern | {a} und {b} gewinnen mit je 1 Puffer | {a} und {b} gewinnen mit je {n} Puffern",
+      "tieMany": "{guests} Gäste gewinnen mit je {n} Puffern | {guests} Gäste gewinnen mit je 1 Puffer | {guests} Gäste gewinnen mit je {n} Puffern"
+    }
+  },
+  "comment": {
+    "chaser": "{name} liegt gleichauf. | {name} fehlt nur 1 Puffer zur Spitze. | {name} fehlen {n} Puffer zur Spitze.",
+    "leaderOver5": "{name} kommt gerade erst in Fahrt.",
+    "leaderOver10": "Wer kann {name} noch aufhalten?",
+    "leaderOver20": "Für {name} reicht eine Pfanne nicht mehr.",
+    "fastest": "{name} legt vor: {n} Puffer in 30 Minuten.",
+    "last": "{name} schaut bisher nur zu. | {name} wärmt sich noch auf, mit 1 Puffer. | {name} wärmt sich noch auf, mit {n} Puffern.",
+    "longWait": "{name} wartet seit {n} Minuten auf einen Puffer."
+  },
+  "chart": {
+    "guests": "Puffer pro Gast",
+    "total": "Alle Puffer zusammen"
+  },
+  "display": {
+    "onBreak": "macht Pause",
+    "place": "{rank}. {name}",
+    "addGuests": "Gäste eintragen",
+    "openControl": "Zum Zählen",
+    "fullScreen": "Vollbild",
+    "exitFullScreen": "Vollbild beenden",
+    "mayTurnOff": "Dieser Bildschirm kann von selbst ausgehen."
+  }
+}

@@ -1,290 +1,300 @@
 import { defineStore } from 'pinia'
-import type { Database } from '~/types/supabase'
+import { computed, ref } from 'vue'
+import type { Backend, Change, ParticipantPatch, Snapshot } from '~/backend/types'
+import {
+  BREAK_MS, GRAMS_PER_PUFFER, KCAL_PER_PUFFER,
+  buildGuests, contestStart, firstFreeSeat, isLeftOver, lastPufferAt, newLogId, rankGuests, suggestNext,
+} from '~/utils/contest'
+import type { EventConfig, Gender, Participant, PufferLog } from '~/utils/contest'
 
-export type GuestStatus = 'active' | 'paused' | 'ko'
-export type Gender = 'm' | 'f'
-
-export interface Guest {
-  id: string
+export interface NewGuest {
   name: string
-  gender: Gender
-  seat_order: number
-  status: GuestStatus
-  pauseEndTime?: number
-  count: number
-  mass: number 
-  velocity: number
-  lastPufferTime: number
-  x: number 
-  y: number 
+  gender: Gender | null
 }
 
-export interface Log {
-  id: number
-  timestamp: number
-  guestId: string
-}
+export const useEventStore = defineStore('event', () => {
+  const participants = ref<Participant[]>([])
+  const logs = ref<PufferLog[]>([])
+  const config = ref<EventConfig>({ isFrozen: false })
+  const now = ref(Date.now())
 
-export const useEventStore = defineStore('event', {
-  state: () => ({
-    guests: [] as Guest[],
-    logs: [] as Log[],
-    startTime: Date.now(),
-    unitWeight: 90, 
-    unitKcal: 220, 
-    isFrozen: false,
-    lastRoastPhrases: [] as string[],
-    initializing: false,
-    initialized: false,
-    connectionStatus: 'DISCONNECTED' as 'CONNECTED' | 'DISCONNECTED' | 'CONNECTING'
-  }),
+  const isLoaded = ref(false)
+  const loadFailed = ref(false)
+  /** Null until it is known whether live updates arrive. */
+  const isLive = ref<boolean | null>(null)
+  const isShared = ref(false)
 
-  getters: {
-    totalCount: (state) => state.guests.reduce((sum, g) => sum + g.count, 0),
-    totalMass: (state) => state.guests.reduce((sum, g) => sum + g.mass, 0),
-    totalKcal: (state) => state.guests.reduce((sum, g) => sum + g.count * state.unitKcal, 0),
-    
-    leaderboard: (state) => {
-      return [...state.guests].sort((a, b) => b.count - a.count)
-    },
+  let backend: Backend | null = null
+  // One write at a time and in order, so that an undo never overtakes the puffer it takes back.
+  let lastWrite: Promise<unknown> = Promise.resolve()
 
-    recommendationQueue: (state) => {
-      const now = Date.now()
-      const candidates = state.guests.filter(g => 
-        g.status === 'active' && 
-        !state.isFrozen && 
-        g.name.toLowerCase() !== 'piet'
-      )
-      
-      if (candidates.length === 0) return []
+  const guests = computed(() => buildGuests(participants.value, logs.value, now.value))
+  const ranking = computed(() => rankGuests(guests.value))
+  const startedAt = computed(() => contestStart(logs.value, now.value))
+  const isFromEarlier = computed(() => isLeftOver(logs.value, now.value))
+  const isOver = computed(() => config.value.isFrozen || isFromEarlier.value)
+  /** Where the clock stands: now, or at the last puffer once the contest is over. */
+  const clockAt = computed(() => (isOver.value ? lastPufferAt(logs.value) : null) ?? now.value)
+  const suggestions = computed(() =>
+    isOver.value ? [] : suggestNext(guests.value, startedAt.value, now.value))
+  const totalCount = computed(() => logs.value.length)
+  const totalGrams = computed(() => totalCount.value * GRAMS_PER_PUFFER)
+  const totalKcal = computed(() => totalCount.value * KCAL_PER_PUFFER)
+  /** Something is wrong between this screen and the shared data. */
+  const isOffline = computed(() => isShared.value && (loadFailed.value || isLive.value === false))
 
-      const scored = candidates.map(g => {
-        let score = 0
-        const secondsSinceLast = (now - g.lastPufferTime) / 1000
-        score += secondsSinceLast
-        if (g.gender === 'f') score *= 1.2
-        if (g.count < 3) score += 500 
-        if (secondsSinceLast < 120) score -= 1000
-        return { ...g, score }
-      })
+  // --- Keeping this screen in step with the stored data ---
 
-      return scored.sort((a, b) => b.score - a.score).slice(0, 6)
+  // Ids are never reused, so a late "added" message must not bring back something already deleted.
+  const removedIds = new Set<string>()
+  // Changes that happen while a load is on its way are missing from its answer.
+  let changesDuringLoad: Change[] | null = null
+
+  function upsert<T extends { id: string }>(rows: T[], row: T) {
+    const index = rows.findIndex(candidate => candidate.id === row.id)
+    if (index === -1) rows.push(row)
+    else rows[index] = row
+  }
+
+  function apply(change: Change) {
+    changesDuringLoad?.push(change)
+    switch (change.kind) {
+      case 'participant':
+        if (!removedIds.has(change.row.id)) upsert(participants.value, change.row)
+        break
+      case 'participant-removed':
+        removedIds.add(change.id)
+        participants.value = participants.value.filter(participant => participant.id !== change.id)
+        logs.value = logs.value.filter(log => log.participantId !== change.id)
+        break
+      case 'log':
+        if (!removedIds.has(change.row.id) && !removedIds.has(change.row.participantId)) upsert(logs.value, change.row)
+        break
+      case 'log-removed':
+        removedIds.add(change.id)
+        logs.value = logs.value.filter(log => log.id !== change.id)
+        break
+      case 'config':
+        config.value = change.row
+        break
     }
-  },
+  }
 
-  actions: {
-    async init() {
-      if (this.initialized || this.initializing) return
-      
-      try {
-        this.initializing = true
-        const supabase = useSupabaseClient<Database>()
-        
-        const { data: config } = await supabase.from('event_config').select('*').single()
-        if (config) {
-          this.startTime = config.event_start ? new Date(config.event_start).getTime() : Date.now()
-          this.isFrozen = config.is_frozen || false
-          this.lastRoastPhrases = config.last_roast_phrases || []
+  function replaceAll(snapshot: Snapshot) {
+    participants.value = snapshot.participants
+    logs.value = snapshot.logs
+    config.value = snapshot.config
+  }
+
+  let loading: Promise<void> | null = null
+  let loadAgain = false
+
+  /** Loads everything. Calls made during a load share one more load afterwards. */
+  function refresh(): Promise<void> {
+    if (loading) {
+      loadAgain = true
+      return loading
+    }
+    loading = (async () => {
+      do {
+        loadAgain = false
+        changesDuringLoad = []
+        try {
+          // The answer has to include what was changed here just before.
+          await lastWrite
+          const snapshot = await backend!.load()
+          const missed = changesDuringLoad
+          changesDuringLoad = null
+          replaceAll(snapshot)
+          missed.forEach(apply)
+          isLoaded.value = true
+          loadFailed.value = false
+        } catch (error) {
+          console.error('Could not load the contest', error)
+          changesDuringLoad = null
+          loadFailed.value = true
         }
+      } while (loadAgain)
+      loading = null
+    })()
+    return loading
+  }
 
-        const { data: participants } = await supabase.from('extended_stats').select('*').order('seat_order', { ascending: true })
-        if (participants) {
-          this.handleFullSync(participants)
-        }
+  /** Returns a function that stops everything again. */
+  function start(source: Backend): () => void {
+    backend = source
+    isShared.value = source.shared
 
-        const { data: logs } = await supabase.from('puffer_logs').select('*').order('eaten_at', { ascending: true })
-        if (logs) {
-          this.logs = logs.map(l => ({
-            id: l.id,
-            timestamp: l.eaten_at ? new Date(l.eaten_at).getTime() : Date.now(),
-            guestId: l.participant_id || ''
-          }))
-          this.logs.forEach(log => {
-            const guest = this.guests.find(g => g.id === log.guestId)
-            if (guest && log.timestamp > guest.lastPufferTime) guest.lastPufferTime = log.timestamp
-          })
-        }
+    refresh()
+    const unsubscribe = source.subscribe({
+      onChange: apply,
+      onStale: refresh,
+      onLive: (live) => { isLive.value = live },
+    })
 
-        this.connectionStatus = 'CONNECTING'
-        const channel = supabase.channel('public:any')
-        channel
-          .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'puffer_logs' }, payload => this.handleNewLog(payload.new))
-          .on('postgres_changes', { event: 'DELETE', schema: 'public', table: 'puffer_logs' }, payload => this.handleRemoveLog((payload.old as any).id))
-          .on('postgres_changes', { event: '*', schema: 'public', table: 'participants' }, payload => {
-              if (payload.eventType === 'INSERT') this.handleNewParticipant(payload.new)
-              else if (payload.eventType === 'UPDATE') this.handleParticipantUpdate(payload.new)
-          })
-          .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'event_config' }, payload => {
-              const updated = payload.new as any
-              this.isFrozen = updated.is_frozen
-              if (updated.last_roast_phrases) this.lastRoastPhrases = updated.last_roast_phrases
-          })
-          .subscribe((status, err) => {
-              console.log('Supabase channel status:', status, err)
-              if (status === 'SUBSCRIBED') this.connectionStatus = 'CONNECTED'
-              else if (status === 'CLOSED' || status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') this.connectionStatus = 'DISCONNECTED'
-          })
+    const clock = setInterval(() => { now.value = Date.now() }, 1000)
+    // Live updates stop while the connection recovers, and a single one can get lost at any time.
+    const retry = setInterval(() => { if (loadFailed.value || !isLive.value) refresh() }, 10_000)
+    const recheck = setInterval(() => { if (isShared.value) refresh() }, 60_000)
+    // Phones cut connections in the background without telling the page.
+    const onVisible = () => { if (document.visibilityState === 'visible') refresh() }
+    document.addEventListener('visibilitychange', onVisible)
+    window.addEventListener('online', onVisible)
 
-        this.initialized = true
-      } finally {
-        this.initializing = false
+    return () => {
+      unsubscribe()
+      clearInterval(clock)
+      clearInterval(retry)
+      clearInterval(recheck)
+      document.removeEventListener('visibilitychange', onVisible)
+      window.removeEventListener('online', onVisible)
+    }
+  }
+
+  // --- Changing things ---
+
+  /**
+   * Shows a change at once and saves it behind the scenes.
+   * If saving fails the change is taken back, and the promise rejects.
+   */
+  async function save<T>(optimistic: Change[], revert: () => void, write: (backend: Backend) => Promise<T>): Promise<T> {
+    optimistic.forEach(apply)
+    const result = lastWrite.then(() => write(backend!))
+    lastWrite = result.catch(() => {})
+    try {
+      return await result
+    } catch (error) {
+      changesDuringLoad = changesDuringLoad?.filter(change => !optimistic.includes(change)) ?? null
+      revert()
+      // A request can time out here and still have reached the server.
+      refresh()
+      throw error
+    }
+  }
+
+  function findParticipant(id: string): Participant | undefined {
+    return participants.value.find(participant => participant.id === id)
+  }
+
+  async function addPuffer(guestId: string, id = newLogId()) {
+    const row: PufferLog = { id, participantId: guestId, eatenAt: Date.now() }
+    removedIds.delete(id)
+    now.value = Date.now()
+    const saved = await save(
+      [{ kind: 'log', row }],
+      () => { logs.value = logs.value.filter(log => log.id !== id) },
+      source => source.addLog(row),
+    )
+    apply({ kind: 'log', row: saved })
+  }
+
+  async function removePuffer(logId: string) {
+    const row = logs.value.find(log => log.id === logId)
+    if (!row) return
+    await save(
+      [{ kind: 'log-removed', id: logId }],
+      () => {
+        removedIds.delete(logId)
+        apply({ kind: 'log', row })
+      },
+      source => source.removeLog(logId),
+    )
+  }
+
+  async function removeLastPuffer(guestId: string) {
+    const last = guests.value.find(guest => guest.id === guestId)?.logs.at(-1)
+    if (last) await removePuffer(last.id)
+  }
+
+  async function addGuests(newGuests: NewGuest[]) {
+    const taken = new Set(guests.value.map(guest => guest.seat))
+    const createdAt = Date.now()
+    const rows = newGuests.map((guest, index): Participant => {
+      const seat = firstFreeSeat(taken)
+      taken.add(seat)
+      return {
+        id: crypto.randomUUID(),
+        name: guest.name.trim(),
+        gender: guest.gender,
+        seat,
+        isOut: false,
+        pausedUntil: null,
+        createdAt: createdAt + index,
       }
-    },
+    })
+    const ids = new Set(rows.map(row => row.id))
+    await save(
+      rows.map(row => ({ kind: 'participant', row })),
+      () => { participants.value = participants.value.filter(participant => !ids.has(participant.id)) },
+      source => source.addParticipants(rows),
+    )
+  }
 
-    handleFullSync(participants: any[]) {
-        this.guests = participants.map((p, index) => {
-            const status = p.is_knocked_out ? 'ko' : (p.paused_until && new Date(p.paused_until).getTime() > Date.now()) ? 'paused' : 'active'
-            const seat = p.seat_order ?? index
-            const isRight = seat % 2 !== 0
-            const row = Math.floor(seat / 2)
-            
-            return {
-                id: p.id,
-                name: p.name,
-                gender: p.gender || 'm',
-                seat_order: seat,
-                status,
-                pauseEndTime: p.paused_until ? new Date(p.paused_until).getTime() : undefined,
-                count: p.total_count || 0,
-                mass: (p.total_count || 0) * this.unitWeight,
-                velocity: p.velocity_30m || 0,
-                lastPufferTime: 0,
-                x: isRight ? 200 : 20, 
-                y: 80 + (row * 160)
-            }
-        })
-    },
+  async function updateGuest(id: string, patch: ParticipantPatch) {
+    const before = findParticipant(id)
+    if (!before) return
+    await save(
+      [{ kind: 'participant', row: { ...before, ...patch } }],
+      () => apply({ kind: 'participant', row: before }),
+      source => source.updateParticipant(id, patch),
+    )
+  }
 
-    handleNewLog(log: any) {
-        const timestamp = new Date(log.eaten_at).getTime()
-        const guest = this.guests.find(g => g.id === log.participant_id)
-        this.logs.push({ id: log.id, timestamp, guestId: log.participant_id })
-        if (guest) {
-            guest.count++
-            guest.mass += this.unitWeight
-            if (timestamp > guest.lastPufferTime) guest.lastPufferTime = timestamp
-        }
-    },
+  const startBreak = (id: string) => updateGuest(id, { isOut: false, pausedUntil: Date.now() + BREAK_MS })
+  const markOut = (id: string) => updateGuest(id, { isOut: true, pausedUntil: null })
+  const bringBack = (id: string) => updateGuest(id, { isOut: false, pausedUntil: null })
 
-    handleRemoveLog(logId: number) {
-        const index = this.logs.findIndex(l => l.id === logId)
-        if (index === -1) return
-        const log = this.logs[index]
-        const guest = this.guests.find(g => g.id === log.guestId)
-        this.logs.splice(index, 1)
-        if (guest) {
-            guest.count--
-            guest.mass -= this.unitWeight
-            const lastLog = this.logs.filter(l => l.guestId === guest.id).sort((a,b) => b.timestamp - a.timestamp)[0]
-            guest.lastPufferTime = lastLog ? lastLog.timestamp : 0
-        }
-    },
+  async function removeGuest(id: string) {
+    const before = findParticipant(id)
+    if (!before) return
+    const ownLogs = logs.value.filter(log => log.participantId === id)
+    await save(
+      [{ kind: 'participant-removed', id }],
+      () => {
+        removedIds.delete(id)
+        apply({ kind: 'participant', row: before })
+        ownLogs.forEach(row => apply({ kind: 'log', row }))
+      },
+      source => source.removeParticipant(id),
+    )
+  }
 
-    handleNewParticipant(p: any) {
-        if (this.guests.find(g => g.id === p.id)) return
-        const seat = p.seat_order ?? this.guests.length
-        const row = Math.floor(seat / 2)
-        const isRight = seat % 2 !== 0
-        this.guests.push({
-            id: p.id, name: p.name, gender: p.gender || 'm', seat_order: seat,
-            status: 'active', count: 0, mass: 0, velocity: 0, lastPufferTime: 0,
-            x: isRight ? 200 : 20, y: 80 + (row * 160)
-        })
-    },
+  /** Moves a guest to a seat. Whoever sits there takes the guest's old seat. */
+  async function moveGuest(id: string, seat: number) {
+    const guest = guests.value.find(candidate => candidate.id === id)
+    if (!guest || guest.seat === seat) return
+    const moves = [{ id, seat }]
+    const occupant = guests.value.find(candidate => candidate.seat === seat)
+    if (occupant) moves.push({ id: occupant.id, seat: guest.seat })
 
-    handleParticipantUpdate(p: any) {
-        const guest = this.guests.find(g => g.id === p.id)
-        if (guest) {
-            guest.status = p.is_knocked_out ? 'ko' : (p.paused_until && new Date(p.paused_until).getTime() > Date.now()) ? 'paused' : 'active'
-            guest.name = p.name
-            guest.gender = p.gender
-            // Refresh coordinates if seat_order changed externally
-            if (guest.seat_order !== p.seat_order) {
-                guest.seat_order = p.seat_order
-                const isRight = guest.seat_order % 2 !== 0
-                const row = Math.floor(guest.seat_order / 2)
-                guest.x = isRight ? 200 : 20
-                guest.y = 80 + (row * 160)
-            }
-        }
-    },
+    const before = moves.map(move => findParticipant(move.id)!)
+    await save(
+      moves.map((move, index) => ({ kind: 'participant', row: { ...before[index]!, seat: move.seat } })),
+      () => before.forEach(row => apply({ kind: 'participant', row })),
+      source => Promise.all(moves.map(move => source.updateParticipant(move.id, { seat: move.seat }))),
+    )
+  }
 
-    async addParticipant(name: string, gender: Gender) {
-        const supabase = useSupabaseClient<Database>()
-        await supabase.from('participants').insert({ name, gender, seat_order: this.guests.length })
-    },
+  async function setFrozen(isFrozen: boolean) {
+    const before = config.value
+    await save(
+      [{ kind: 'config', row: { ...before, isFrozen } }],
+      () => apply({ kind: 'config', row: before }),
+      source => source.updateConfig({ isFrozen }),
+    )
+  }
 
-    async seedGuests() {
-        const boys = ['Lukas', 'Janek', 'Piet', 'Gerrit', 'Tobi', 'Philipp', 'Markus', 'Max']
-        const girls = ['Janine', 'Nina', 'Johanna', 'Lisa']
-        const toInsert = [
-            ...boys.map((name, i) => ({ name, gender: 'm' as const, seat_order: i })),
-            ...girls.map((name, i) => ({ name, gender: 'f' as const, seat_order: i + boys.length }))
-        ]
-        const supabase = useSupabaseClient<Database>()
-        const { error } = await supabase.from('participants').insert(toInsert)
-        if (!error) {
-            const { data } = await supabase.from('extended_stats').select('*').order('seat_order', { ascending: true })
-            if (data) this.handleFullSync(data)
-        }
-    },
+  async function reset(keepGuests: boolean) {
+    await save([], () => {}, source => source.reset(keepGuests))
+    await refresh()
+  }
 
-    async snapToGrid(guestId: string, rawX: number, rawY: number) {
-        const guest = this.guests.find(g => g.id === guestId)
-        if (!guest) return
-        const COL_LEFT_X = 20, COL_RIGHT_X = 200, ROW_START_Y = 80, ROW_HEIGHT = 160
-        const isRight = Math.abs(rawX - COL_RIGHT_X) < Math.abs(rawX - COL_LEFT_X)
-        let row = Math.round((rawY - ROW_START_Y) / ROW_HEIGHT)
-        if (row < 0) row = 0
-        const targetIndex = (row * 2) + (isRight ? 1 : 0)
-        const occupant = this.guests.find(g => g.seat_order === targetIndex && g.id !== guestId)
-        const supabase = useSupabaseClient<Database>()
-        if (occupant) {
-            occupant.seat_order = guest.seat_order
-            const occRow = Math.floor(occupant.seat_order / 2), occIsRight = occupant.seat_order % 2 !== 0
-            occupant.x = occIsRight ? COL_RIGHT_X : COL_LEFT_X
-            occupant.y = ROW_START_Y + (occRow * ROW_HEIGHT)
-            await supabase.from('participants').update({ seat_order: occupant.seat_order }).eq('id', occupant.id)
-        }
-        guest.seat_order = targetIndex
-        guest.x = isRight ? COL_RIGHT_X : COL_LEFT_X
-        guest.y = ROW_START_Y + (row * ROW_HEIGHT)
-        await supabase.from('participants').update({ seat_order: guest.seat_order }).eq('id', guest.id)
-    },
-
-    async addPuffer(guestId: string) {
-      if (this.isFrozen) return
-      const supabase = useSupabaseClient<Database>()
-      await supabase.from('puffer_logs').insert({ participant_id: guestId })
-    },
-
-    async undoPuffer(guestId: string) {
-       const supabase = useSupabaseClient<Database>()
-       const { data } = await supabase.from('puffer_logs').select('id').eq('participant_id', guestId).order('eaten_at', { ascending: false }).limit(1).single()
-       if (data) await supabase.from('puffer_logs').delete().eq('id', data.id)
-    },
-
-    async setGuestStatus(guestId: string, status: GuestStatus) {
-      const supabase = useSupabaseClient<Database>()
-      const updates: any = { is_knocked_out: status === 'ko', paused_until: status === 'paused' ? new Date(Date.now() + 10 * 60000).toISOString() : null }
-      await supabase.from('participants').update(updates).eq('id', guestId)
-    },
-
-    updatePosition(guestId: string, x: number, y: number) {
-        const guest = this.guests.find(g => g.id === guestId)
-        if (guest) { guest.x = x; guest.y = y; }
-    },
-
-    checkPauseTimers() {
-      const now = Date.now()
-      this.guests.forEach(g => { if (g.status === 'paused' && g.pauseEndTime && now > g.pauseEndTime) g.status = 'active' })
-    },
-
-    async resetEvent() {
-        const supabase = useSupabaseClient<Database>()
-        await supabase.from('participants').delete().neq('id', '00000000-0000-0000-0000-000000000000')
-        await supabase.from('event_config').update({ event_start: new Date().toISOString(), is_frozen: false, last_roast_phrases: null }).eq('id', 1)
-        this.guests = []; this.logs = []; this.startTime = Date.now(); this.isFrozen = false; this.lastRoastPhrases = []
-    }
+  return {
+    config, now, isLoaded, loadFailed, isShared, isOffline,
+    guests, ranking, startedAt, clockAt, isFromEarlier, isOver, suggestions, totalCount, totalGrams, totalKcal,
+    start, refresh,
+    addPuffer, removePuffer, removeLastPuffer,
+    addGuests, updateGuest, startBreak, markOut, bringBack, removeGuest, moveGuest,
+    setFrozen, reset,
   }
 })

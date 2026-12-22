@@ -2,8 +2,13 @@
   command = "npm run build"
   publish = "dist"
 
+[build.environment]
+  NODE_VERSION = "24"
+
 [dev]
   command = "npm run dev"
 
-[env]
-  NITRO_PRESET = "netlify"
+[[redirects]]
+  from = "/*"
+  to = "/200.html"
+  status = 200

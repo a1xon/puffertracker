@@ -1,148 +1,179 @@
 <template>
-  <div class="h-screen w-screen flex flex-col bg-black overflow-hidden font-mono">
-    <!-- Navbar -->
-    <nav class="flex items-center justify-between bg-tech-surface border-b border-tech-border px-4 py-3 z-50 shadow-md relative shrink-0">
-      <span class="text-xl font-bold text-tech-accent tracking-tighter uppercase">Puffer<span class="text-white">Tracker</span></span>
-      <div class="flex items-center gap-3">
-        <button @click="showResetModal = true" class="px-3 py-1 text-xs font-bold bg-red-900/20 text-red-500 border border-red-900/50 hover:bg-red-900/40 transition-colors uppercase">
-          [!] Reset
+  <div class="flex min-h-dvh flex-col">
+    <!-- On small screens the title row scrolls away and only what is needed while counting stays. -->
+    <header class="on-cobalt sticky top-0 z-40 bg-cobalt-800 pt-[env(safe-area-inset-top)] text-white max-sm:-top-16 [@media(max-height:500px)]:-top-16">
+      <div class="mx-auto flex h-16 max-w-7xl items-center gap-4 px-4">
+        <h1 class="min-w-0 flex-1 truncate font-display text-2xl">Puffertracker</h1>
+        <p class="text-lg font-semibold">{{ t('stats.puffers', { n: n(store.totalCount) }, store.totalCount) }}</p>
+        <button class="-mr-2 grid h-12 w-12 place-items-center rounded-full hover:bg-cobalt-600" :aria-label="t('menu.title')" @click="dialog = 'menu'">
+          <AppIcon name="menu" />
         </button>
-        <button v-if="store.guests.length === 0" @click="store.seedGuests()" class="px-3 py-1 text-xs font-bold bg-yellow-900/30 text-yellow-400 border border-yellow-800 hover:bg-yellow-800/50 transition-colors uppercase animate-pulse">
-          ⚡ Seed System
-        </button>
-        <button @click="showAddModal = true" class="px-3 py-1 text-xs font-bold bg-tech-surface text-tech-accent border border-tech-accent/50 hover:bg-tech-accent/10 transition-colors uppercase">
-          [+] Add
-        </button>
-        <NuxtLink to="/" class="px-3 py-1 text-xs font-bold bg-tech-surface text-cyan-400 border border-cyan-800 hover:bg-cyan-900/30 transition-colors uppercase">
-          > View
-        </NuxtLink>
       </div>
-    </nav>
 
-    <!-- Scrollable Vertical Playground -->
-    <div class="flex-grow relative w-full h-full overflow-y-auto overflow-x-hidden bg-black/90 scroll-smooth">
-       <!-- Dynamic Height Container -->
-       <div class="relative w-full" :style="{ minHeight: ((rowCount * 160) + 200) + 'px' }" ref="playground">
-          
-          <!-- Visual Grid System (Background) -->
-          <div class="absolute inset-0 pointer-events-none">
-             <!-- Central Axis -->
-             <div class="absolute left-1/2 top-0 bottom-0 w-[2px] bg-gray-800/50 -ml-[1px]"></div>
-             
-             <!-- Dynamic Slots -->
-             <template v-for="i in rowCount" :key="i">
-                 <!-- Left Slot (Even indices: 0, 2, 4...) -->
-                 <div class="absolute left-[20px] w-[110px] h-[140px] border-2 border-dashed border-gray-800 rounded-xl flex items-center justify-center"
-                      :style="{ top: (80 + (i-1)*160) + 'px' }">
-                      <span class="text-gray-800 text-xs font-bold">{{ (i-1)*2 }}</span>
-                 </div>
+      <p v-if="store.isOffline" class="bg-danger px-4 py-2 text-center font-semibold" role="alert">{{ t('error.offline') }}</p>
 
-                 <!-- Right Slot (Odd indices: 1, 3, 5...) -->
-                 <div class="absolute left-[200px] w-[110px] h-[140px] border-2 border-dashed border-gray-800 rounded-xl flex items-center justify-center"
-                      :style="{ top: (80 + (i-1)*160) + 'px' }">
-                      <span class="text-gray-800 text-xs font-bold">{{ (i-1)*2 + 1 }}</span>
-                 </div>
-             </template>
-          </div>
-
-          <!-- Guests -->
-          <GuestTile
-            v-for="guest in store.guests"
-            :key="guest.id"
-            :guest="guest"
-            :recommendation-rank="getRecommendationRank(guest.id)"
-            @add="store.addPuffer(guest.id)"
-            @undo="store.undoPuffer(guest.id)"
-            @update:position="(pos) => store.snapToGrid(pos.id, pos.x, pos.y)"
-            @set-status="(payload) => store.setGuestStatus(payload.id, payload.status)"
-          />
-       </div>
-    </div>
-
-    <!-- Reset Confirmation Modal -->
-    <div v-if="showResetModal" class="absolute inset-0 bg-red-950/90 backdrop-blur-md z-[200] flex items-center justify-center p-4">
-      <div class="bg-black border-2 border-red-600 p-8 w-full max-w-sm shadow-[0_0_50px_rgba(220,38,38,0.3)] relative text-center">
-        <h2 class="text-3xl font-black mb-2 text-red-500 uppercase tracking-tighter">Danger Zone</h2>
-        <p class="text-gray-400 text-sm mb-8 uppercase font-bold">This will permanently delete all participants, logs, and reset the clock. This cannot be undone.</p>
-        
-        <div class="flex flex-col gap-4">
-          <button 
-            @click="handleReset" 
-            class="py-4 bg-red-600 text-white font-black uppercase text-lg hover:bg-red-500 shadow-[0_0_20px_rgba(220,38,38,0.4)] transition-all"
-          >
-            Confirm Wipe
-          </button>
-          <button @click="showResetModal = false" class="py-2 text-gray-500 uppercase text-xs font-bold hover:text-white transition-colors">
-            Abort Mission
+      <div v-if="store.config.isFrozen" class="bg-puffer-300 text-cobalt-900">
+        <div class="mx-auto flex max-w-7xl items-center justify-between gap-3 px-4 py-2">
+          <p class="font-semibold">{{ t('frozen.notice') }}</p>
+          <button class="min-h-11 shrink-0 rounded-full bg-cobalt-800 px-4 font-semibold text-white" @click="attempt(() => store.setFrozen(false))">
+            {{ t('frozen.resume') }}
           </button>
         </div>
       </div>
-    </div>
-
-    <!-- Add Guest Modal -->
-    <div v-if="showAddModal" class="absolute inset-0 bg-black/90 backdrop-blur-sm z-[100] flex items-center justify-center p-4">
-      <div class="bg-black border border-tech-accent p-6 w-full max-w-sm shadow-[0_0_30px_rgba(0,255,65,0.1)] relative">
-        <h2 class="text-xl font-bold mb-6 text-white uppercase tracking-widest border-b border-gray-800 pb-2">New Unit</h2>
-        
-        <div class="mb-4">
-          <input v-model="newGuestName" type="text" class="w-full bg-gray-900 border border-gray-700 p-3 text-white focus:outline-none focus:border-tech-accent font-mono placeholder-gray-700" placeholder="ENTER NAME..." />
-        </div>
-        
-        <div class="mb-6 flex gap-4">
-            <button @click="newGuestGender = 'm'" class="flex-1 py-3 border transition-all uppercase text-xs font-bold" :class="newGuestGender === 'm' ? 'bg-blue-900/20 border-blue-500 text-blue-400' : 'bg-transparent border-gray-800 text-gray-600'">Male</button>
-            <button @click="newGuestGender = 'f'" class="flex-1 py-3 border transition-all uppercase text-xs font-bold" :class="newGuestGender === 'f' ? 'bg-pink-900/20 border-pink-500 text-pink-400' : 'bg-transparent border-gray-800 text-gray-600'">Female</button>
-        </div>
-
-        <div class="flex gap-4">
-          <button @click="showAddModal = false" class="flex-1 py-3 bg-transparent border border-gray-700 text-gray-400 uppercase text-xs font-bold">Cancel</button>
-          <button @click="addGuest" class="flex-1 py-3 bg-tech-accent text-black font-bold uppercase text-xs hover:bg-green-400">Confirm</button>
+      <div v-else-if="store.isFromEarlier" class="bg-puffer-300 text-cobalt-900">
+        <div class="mx-auto flex max-w-7xl items-center justify-between gap-3 px-4 py-2">
+          <p class="font-semibold">{{ t('leftOver.notice', { date: d(store.clockAt, { dateStyle: 'medium' }) }) }}</p>
+          <button class="min-h-11 shrink-0 rounded-full bg-cobalt-800 px-4 font-semibold text-white" @click="dialog = 'newRound'">
+            {{ t('newRound.open') }}
+          </button>
         </div>
       </div>
-    </div>
+      <p v-else-if="isMoving" class="bg-puffer-300 px-4 py-3 text-center font-semibold text-cobalt-900" aria-live="polite">
+        {{ picked ? t('move.pickSeat', { name: picked.name }) : t('move.pickGuest') }}
+      </p>
+      <div v-else-if="next.length" class="bg-cobalt-700">
+        <div class="mx-auto flex max-w-7xl items-center gap-2 px-4 py-1.5">
+          <h2 class="shrink-0 font-semibold">
+            <span class="sm:hidden">{{ t('next.short') }}</span>
+            <span class="max-sm:hidden">{{ t('next.title') }}</span>
+          </h2>
+          <ol class="flex min-w-0 flex-1 gap-1 sm:gap-3">
+            <li v-for="({ guest, waitingMs }, index) in next" :key="guest.id" class="min-w-0" :class="{ 'shrink-0 max-w-[45%]': index === 0 }">
+              <button
+                class="flex min-h-11 w-full items-center gap-1.5 rounded-full px-2 hover:bg-cobalt-600"
+                :aria-label="t('next.show', { name: guest.name })"
+                @click="showGuest(guest.id)"
+              >
+                <span
+                  class="grid h-6 w-6 shrink-0 place-items-center rounded-full text-sm font-bold leading-none text-cobalt-900"
+                  :class="index === 0 ? 'bg-puffer-300' : 'bg-white'"
+                >{{ index + 1 }}</span>
+                <span class="truncate text-lg font-semibold">{{ guest.name }}</span>
+                <span v-if="store.totalCount" class="shrink-0 text-cobalt-300 max-lg:hidden">{{ t('next.waiting', { time: duration(waitingMs) }) }}</span>
+              </button>
+            </li>
+          </ol>
+        </div>
+      </div>
+    </header>
+
+    <main class="mx-auto flex w-full max-w-7xl flex-1 flex-col px-2 py-3 sm:px-4">
+      <div v-if="!store.isLoaded" class="m-auto flex flex-col items-center gap-4 p-6 text-center text-lg">
+        <p>{{ store.loadFailed ? t('error.loadFailed') : t('loading') }}</p>
+        <button v-if="store.loadFailed" class="button button-primary" @click="store.refresh()">{{ t('error.tryAgain') }}</button>
+      </div>
+
+      <div v-else-if="store.guests.length === 0" class="m-auto flex max-w-sm flex-col items-center gap-3 p-6 text-center">
+        <GuestPlate seed="empty" class="w-32" />
+        <h2 class="mt-2 font-display text-3xl text-cobalt-800">{{ t('empty.title') }}</h2>
+        <p class="mb-3 text-lg">{{ t('empty.text') }}</p>
+        <button class="button button-primary w-full" @click="dialog = 'add'"><AppIcon name="plus" />{{ t('addGuest.open') }}</button>
+        <button class="button w-full bg-enamel text-cobalt-800 hover:bg-enamel-line" @click="attempt(() => store.addGuests(REGULARS))">
+          {{ t('empty.addRegulars', { n: REGULARS.length }) }}
+        </button>
+      </div>
+
+      <SeatPlan
+        v-else-if="isMoving"
+        v-model:picked-id="pickedId"
+        :guests="store.guests"
+        @move="(id, seat) => attempt(() => store.moveGuest(id, seat))"
+      />
+
+      <div v-else class="table-grid gap-x-1 gap-y-1.5 landscape:gap-y-5">
+        <SeatCell
+          v-for="guest in store.guests"
+          :id="`guest-${guest.id}`"
+          :key="guest.id"
+          :guest="guest"
+          :now="store.now"
+          :place="places.get(guest.id)"
+          :disabled="store.config.isFrozen"
+          :style="{ '--pair': Math.floor(guest.seat / 2) + 1, '--side': guest.seat % 2 + 1 }"
+          @add="addPuffer(guest)"
+          @remove="removePuffer(guest)"
+          @options="openGuest(guest.id)"
+        />
+      </div>
+    </main>
+
+    <footer v-if="store.guests.length" class="sticky bottom-0 [@media(max-height:500px)]:static z-30 border-t-2 border-enamel-line bg-enamel-tint pb-[env(safe-area-inset-bottom)]">
+      <div class="mx-auto flex max-w-7xl gap-3 px-4 py-2.5 sm:justify-center">
+        <button v-if="isMoving" class="button button-primary flex-1 sm:max-w-xs" @click="isMoving = false">{{ t('move.done') }}</button>
+        <template v-else>
+          <button class="button min-w-0 flex-1 bg-enamel px-3 text-cobalt-800 hover:bg-enamel-line sm:max-w-xs" @click="dialog = 'add'">
+            <AppIcon name="plus" />{{ t('addGuest.open') }}
+          </button>
+          <button class="button min-w-0 flex-1 bg-enamel px-3 text-cobalt-800 hover:bg-enamel-line sm:max-w-xs" @click="startMoving">
+            <AppIcon name="swap" />{{ t('move.start') }}
+          </button>
+        </template>
+      </div>
+    </footer>
+
+    <AddGuestDialog v-if="dialog === 'add'" @close="dialog = null" />
+    <MenuDialog v-if="dialog === 'menu' || dialog === 'newRound'" :start-new-round="dialog === 'newRound'" @close="dialog = null" />
+    <GuestDialog v-if="dialog === 'guest' && openedGuest" :guest="openedGuest" @close="dialog = null" />
   </div>
 </template>
 
 <script setup lang="ts">
-import { ref, computed } from 'vue'
+import { computed, nextTick, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
+import { useKeepAwake } from '~/composables/useKeepAwake'
+import { useSaveErrors } from '~/composables/useSaveErrors'
+import { useTimeText } from '~/composables/useTimeText'
+import { useToast } from '~/composables/useToast'
 import { useEventStore } from '~/stores/event'
-import { useIntervalFn } from '@vueuse/core'
+import { newLogId } from '~/utils/contest'
+import type { Guest } from '~/utils/contest'
+import { REGULARS } from '~/utils/regulars'
 
+const { t, n, d } = useI18n()
+const { duration } = useTimeText()
+const { show } = useToast()
 const store = useEventStore()
+const attempt = useSaveErrors()
+useKeepAwake()
 
-const showAddModal = ref(false)
-const showResetModal = ref(false)
-const newGuestName = ref('')
-const newGuestGender = ref<'m' | 'f'>('m')
+const dialog = ref<'add' | 'menu' | 'newRound' | 'guest' | null>(null)
+const openedId = ref<string | null>(null)
+const openedGuest = computed(() => store.guests.find(guest => guest.id === openedId.value))
 
-const rowCount = computed(() => {
-    // Calculate needed rows. 16 guests -> 8 rows. 
-    // Always add 1 buffer row.
-    // Guests = store.guests.length
-    // Seats = Guests
-    // Rows = Ceil(Seats / 2)
-    return Math.max(8, Math.ceil((store.guests.length + 2) / 2))
-})
+const next = computed(() => store.suggestions.slice(0, 3))
+const places = computed(() => new Map(next.value.map(({ guest }, index) => [guest.id, index + 1])))
 
-function getRecommendationRank(id: string) {
-  const queue = store.recommendationQueue
-  const index = queue.findIndex(g => g.id === id)
-  return index // 0-5, or -1
+const isMoving = ref(false)
+const pickedId = ref<string | null>(null)
+const picked = computed(() => store.guests.find(guest => guest.id === pickedId.value))
+
+function openGuest(id: string) {
+  openedId.value = id
+  dialog.value = 'guest'
 }
 
-async function addGuest() {
-  if (!newGuestName.value.trim()) return
-  await store.addParticipant(newGuestName.value, newGuestGender.value)
-  newGuestName.value = ''
-  showAddModal.value = false
+function startMoving() {
+  pickedId.value = null
+  isMoving.value = true
 }
 
-async function handleReset() {
-  await store.resetEvent()
-  showResetModal.value = false
+async function addPuffer(guest: Guest) {
+  navigator.vibrate?.(20)
+  const id = newLogId()
+  show(t('toast.counted', { name: guest.name, n: guest.count + 1 }), {
+    action: { label: t('toast.undo'), run: () => attempt(() => store.removePuffer(id)) },
+  })
+  await attempt(() => store.addPuffer(guest.id, id), t('error.pufferNotSaved', { name: guest.name }))
 }
 
-useIntervalFn(() => {
-  store.checkPauseTimers()
-}, 1000)
+async function removePuffer(guest: Guest) {
+  if (await attempt(() => store.removeLastPuffer(guest.id))) show(t('toast.takenBack', { name: guest.name }))
+}
 
+async function showGuest(id: string) {
+  await nextTick()
+  const cell = document.getElementById(`guest-${id}`)
+  cell?.scrollIntoView({ block: 'center', inline: 'center', behavior: 'smooth' })
+  cell?.querySelector('button')?.focus({ preventScroll: true })
+}
 </script>

@@ -1,12 +1,98 @@
-@font-face {
-  font-family: 'JetBrainsMono';
-  src: url('/assets/JetBrainsMonoNLNerdFont.woff2') format('woff2');
-  font-weight: normal;
-  font-style: normal;
+@import 'tailwindcss';
+
+@theme {
+  /* Fat, doughy numerals for counts and headlines. Everything else has to be easy to read across a kitchen. */
+  --font-display: 'Bagel Fat One', 'Atkinson Hyperlegible Next Variable', system-ui, sans-serif;
+  --font-sans: 'Atkinson Hyperlegible Next Variable', system-ui, sans-serif;
+
+  /* Blue-rimmed enamel plates on a kitchen table, and what is on them. */
+  --color-enamel: #ffffff;
+  --color-enamel-tint: #e6edfc;
+  --color-enamel-line: #c3d1f4;
+  --color-cobalt-300: #a9bdf3;
+  --color-cobalt-400: #7c96e0;
+  --color-cobalt-600: #2347b5;
+  --color-cobalt-700: #1c3890;
+  --color-cobalt-800: #14286b;
+  --color-cobalt-900: #0e1d52;
+  --color-puffer-200: #fbe0a6;
+  --color-puffer-300: #f8cc74;
+  --color-puffer-400: #f0b03d;
+  --color-puffer-600: #b96a17;
+  --color-danger: #b3261e;
+  --color-danger-tint: #fbe4e2;
 }
 
-body {
-  font-family: 'JetBrainsMono', monospace;
-  background-color: #000;
-  color: #fff;
+@layer base {
+  html {
+    @apply bg-enamel-tint font-sans text-cobalt-900 antialiased;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  button:not(:disabled) {
+    cursor: pointer;
+  }
+
+  :focus-visible {
+    @apply outline-[3px] outline-offset-2 outline-cobalt-600;
+  }
+
+  .on-cobalt :focus-visible {
+    @apply outline-puffer-300;
+  }
+}
+
+@layer components {
+  .button {
+    @apply inline-flex min-h-12 select-none items-center justify-center gap-2 rounded-full px-5 text-center text-lg font-semibold leading-tight;
+    @apply transition-colors disabled:cursor-not-allowed disabled:opacity-50;
+  }
+
+  .button-primary {
+    @apply bg-cobalt-600 text-white hover:bg-cobalt-700 active:bg-cobalt-800;
+  }
+
+  .button-plain {
+    @apply bg-enamel-tint text-cobalt-800 hover:bg-enamel-line active:bg-cobalt-300;
+  }
+
+  .button-danger {
+    @apply bg-danger text-white hover:brightness-90 active:brightness-75;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/*
+ * The table from above. Guests sit in pairs across from each other: down the
+ * screen on a phone, along it on anything wide. Each child sets --pair and --side.
+ */
+.table-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.table-grid > * {
+  grid-row: var(--pair);
+  grid-column: var(--side);
+}
+
+@media (min-width: 640px) and (orientation: landscape) {
+  .table-grid {
+    grid-template-columns: none;
+    grid-auto-columns: minmax(6.75rem, 1fr);
+    overflow-x: auto;
+  }
+
+  .table-grid > * {
+    grid-row: var(--side);
+    grid-column: var(--pair);
+  }
 }

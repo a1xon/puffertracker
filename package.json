@@ -1,29 +1,35 @@
 {
   "name": "puffertracker",
   "version": "1.0.0",
-  "description": "",
-  "main": "index.js",
+  "description": "Counts potato pancakes at a party: one phone counts, a TV shows the race.",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1",
     "dev": "nuxt dev",
-    "build": "nuxt build",
-    "generate": "nuxt generate",
+    "build": "nuxt generate",
     "preview": "nuxt preview",
+    "test": "vitest run",
+    "typecheck": "nuxt typecheck",
     "postinstall": "nuxt prepare"
   },
   "private": true,
   "dependencies": {
-    "@nuxtjs/supabase": "^2.0.3",
-    "@pinia/nuxt": "^0.11.3",
-    "@vueuse/core": "^14.1.0",
-    "@vueuse/nuxt": "^14.1.0",
-    "chart.js": "^4.5.1",
-    "chartjs-adapter-date-fns": "^3.0.0",
-    "date-fns": "^4.1.0",
-    "pinia": "^3.0.4",
-    "vue-chartjs": "^5.3.3"
+    "@fontsource-variable/atkinson-hyperlegible-next": "^5.3.1",
+    "@fontsource/bagel-fat-one": "^5.3.1",
+    "@pinia/nuxt": "^1.0.4",
+    "@supabase/supabase-js": "^2.121.0",
+    "@vueuse/core": "^15.1.0",
+    "nuxt": "^4.7.1",
+    "pinia": "^4.1.1",
+    "three": "^0.188.0",
+    "vue": "^3.5.48",
+    "vue-i18n": "^11.5.3"
   },
+  "type": "module",
   "devDependencies": {
-    "@nuxtjs/tailwindcss": "^6.14.0"
+    "@tailwindcss/vite": "^4.3.5",
+    "@types/three": "^0.188.0",
+    "tailwindcss": "^4.3.5",
+    "typescript": "^6.0.3",
+    "vitest": "^5.1.2",
+    "vue-tsc": "^3.4.4"
   }
 }

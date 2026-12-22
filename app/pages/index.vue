@@ -1,167 +1,252 @@
 <template>
-  <div ref="mainScreen" class="h-screen w-screen relative bg-black overflow-hidden font-mono selection:bg-indigo-500 selection:text-white">
-    
-    <div class="absolute inset-0 z-0">
-       <ClientOnly>
-          <LayeredCharts />
-       </ClientOnly>
+  <div ref="screen" class="display on-cobalt" :class="{ 'cursor-none': isFullscreen && isIdle }">
+    <header class="flex flex-wrap items-start justify-between gap-x-10 gap-y-3">
+      <div class="min-w-0 flex-1 basis-80">
+        <h1 class="headline font-display leading-[1.05]">{{ headline }}</h1>
+        <p class="remark mt-2 min-h-[1.4em] leading-snug text-cobalt-300">{{ comment }}</p>
+      </div>
+      <div v-if="store.totalCount" class="lg:text-right">
+        <p class="total font-display leading-[1.05] text-puffer-300">{{ t('stats.puffers', { n: n(store.totalCount) }, store.totalCount) }}</p>
+        <p class="remark mt-2 text-cobalt-300">{{ totals }}</p>
+      </div>
+    </header>
+
+    <p v-if="store.isOffline" class="rounded-xl bg-danger px-4 py-2 font-semibold" role="alert">{{ t('error.offline') }}</p>
+
+    <!-- Without 3D, before the first puffer: the table is laid. -->
+    <ul v-if="!has3d && store.guests.length && store.totalCount === 0" class="laid-table">
+      <li v-for="guest in store.guests" :key="guest.id" class="flex min-w-0 flex-col items-center gap-3">
+        <GuestPlate :seed="guest.id" class="laid-plate" />
+        <span class="remark max-w-full truncate font-bold leading-tight">{{ guest.name }}</span>
+      </li>
+    </ul>
+
+    <div v-else-if="store.guests.length" class="content" :class="{ 'content-table': has3d, 'content-alone': !store.totalCount }">
+      <PufferTable v-if="has3d" class="table-3d" :guests="store.ranking" @unsupported="has3d = false" />
+      <TransitionGroup v-else ref="race" tag="ol" name="race" class="race" :style="{ '--rows': store.ranking.length }">
+        <RaceRow
+          v-for="guest in store.ranking"
+          ref="rows"
+          :key="guest.id"
+          :guest="guest"
+          :size="pufferSize"
+          :step="pufferStep"
+          :compact="store.ranking.length > 15"
+        />
+      </TransitionGroup>
+
+      <aside v-if="store.totalCount" class="side">
+        <section v-if="next.length">
+          <h2 class="mb-1 font-semibold">{{ t('next.title') }}</h2>
+          <ol class="grid grid-cols-3 gap-x-4">
+            <li v-for="({ guest, waitingMs }, index) in next" :key="guest.id" class="min-w-0">
+              <span class="next-name block truncate font-bold leading-tight" :class="{ 'text-puffer-300': index === 0 }">{{ guest.name }}</span>
+              <span class="block leading-tight text-cobalt-300">{{ t('next.waiting', { time: duration(waitingMs) }) }}</span>
+            </li>
+          </ol>
+        </section>
+        <TimeChart class="chart" :title="t('chart.guests')" :series="guestLines" :start="store.startedAt" :end="chartEnd" named />
+        <TimeChart class="chart" :title="t('chart.total')" :series="totalLine" :start="store.startedAt" :end="chartEnd" filled />
+      </aside>
+    </div>
+    <div v-else class="flex flex-1 items-center justify-center">
+      <p v-if="!store.isLoaded" class="remark">{{ store.loadFailed ? t('error.loadFailed') : t('loading') }}</p>
+      <NuxtLink v-else to="/control" class="button bg-puffer-300 text-cobalt-900 hover:bg-puffer-200">{{ t('display.addGuests') }}</NuxtLink>
     </div>
 
-    <div class="absolute top-0 right-0 h-full w-[20vw] min-w-[300px] p-6 flex flex-col gap-6 pointer-events-none z-20">
-       
-       <div class="bg-slate-900/80 backdrop-blur-xl border border-slate-700/50 rounded-2xl p-5 shadow-2xl pointer-events-auto transition-all hover:border-slate-600/80">
-          
-          <div class="flex flex-col space-y-3">
-             <div class="border-l-4 border-indigo-500 pl-3">
-               <h1 class="text-xl font-bold uppercase tracking-tight leading-tight text-white/90">
-                 {{ moderator.statusPhrase }}
-               </h1>
-             </div>
-
-             <div class="bg-rose-500/10 border border-rose-500/20 p-3 rounded-lg">
-                <span class="text-rose-400 text-[9px] font-bold uppercase tracking-widest mb-1 block flex items-center gap-1">
-                  <span class="w-1.5 h-1.5 bg-rose-500 rounded-full animate-pulse"></span> Target
-                </span>
-                <h3 class="text-rose-200 text-sm font-medium leading-snug">{{ moderator.targetPhrase }}</h3>
-             </div>
-             
-             <div class="flex items-center justify-between pt-2 border-t border-slate-700/50">
-                <span class="text-slate-500 text-[10px] uppercase tracking-wider">{{ moderator.timePhrase }}</span>
-                <div class="flex items-center gap-1.5">
-                   <span class="w-2 h-2 rounded-full" :class="statusColor"></span>
-                   <span class="text-[10px] font-bold text-slate-400">{{ store.connectionStatus }}</span>
-                </div>
-             </div>
-          </div>
-       </div>
-
-       <div class="bg-slate-900/80 backdrop-blur-xl border border-slate-700/50 rounded-2xl p-5 shadow-2xl pointer-events-auto">
-          <div class="grid grid-cols-2 gap-4">
-             <div class="flex flex-col">
-                <span class="text-slate-500 text-[9px] uppercase font-bold tracking-widest mb-1">Consumed</span>
-                <span class="text-3xl font-light text-white tracking-tighter">{{ store.totalCount }}</span>
-                <span class="text-slate-600 text-[10px]">Puffers</span>
-             </div>
-             <div class="flex flex-col">
-                <span class="text-slate-500 text-[9px] uppercase font-bold tracking-widest mb-1">Energy</span>
-                <span class="text-3xl font-light text-emerald-400 tracking-tighter">{{ (store.totalKcal / 1000).toFixed(1) }}k</span>
-                <span class="text-slate-600 text-[10px]">Kcal</span>
-             </div>
-          </div>
-       </div>
-
-       <div class="bg-slate-900/80 backdrop-blur-xl border border-slate-700/50 rounded-2xl p-4 shadow-2xl pointer-events-auto flex items-center justify-between">
-          <div class="flex flex-col">
-             <span class="text-slate-500 text-[9px] uppercase font-bold tracking-widest">Display</span>
-             <span class="text-[10px] font-mono" :class="wakeLockActive ? 'text-emerald-400' : 'text-amber-500'">
-                {{ wakeLockActive ? 'ALWAYS ON' : 'AUTO SLEEP' }}
-             </span>
-          </div>
-          
-          <button 
-            @click="toggleFullscreen" 
-            class="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 border border-slate-600 rounded text-[10px] font-bold uppercase text-white transition-colors"
-          >
-             {{ isFullscreen ? 'Exit Full' : 'Go Full' }}
-          </button>
-       </div>
-
-       <div class="flex-grow"></div>
-    </div>
-
+    <footer v-show="!isFullscreen || !isIdle" class="controls" :class="{ 'controls-floating': isFullscreen }">
+      <p v-if="!isAwake" class="mr-auto text-cobalt-300">{{ t('display.mayTurnOff') }}</p>
+      <NuxtLink v-if="!isFullscreen" to="/control" class="screen-button">{{ t('display.openControl') }}</NuxtLink>
+      <button v-if="isSupported" class="screen-button" @click="toggle">
+        {{ isFullscreen ? t('display.exitFullScreen') : t('display.fullScreen') }}
+      </button>
+    </footer>
   </div>
 </template>
 
 <script setup lang="ts">
-import LayeredCharts from '~/components/Dashboard/LayeredCharts.vue'
-import { ref, computed, onMounted, watch } from 'vue'
-import { useIntervalFn, useWakeLock, useFullscreen } from '@vueuse/core'
+import { useElementSize, useFullscreen, useIdle } from '@vueuse/core'
+import { computed, ref } from 'vue'
+import type { ComponentPublicInstance } from 'vue'
+import { useI18n } from 'vue-i18n'
+import { useCommentary } from '~/composables/useCommentary'
+import { useKeepAwake } from '~/composables/useKeepAwake'
+import { useTimeText } from '~/composables/useTimeText'
 import { useEventStore } from '~/stores/event'
+import { MINUTE, cumulative } from '~/utils/contest'
+import type { ChartLine } from '~/components/TimeChart.vue'
 
+const { t, n } = useI18n()
+const { duration } = useTimeText()
+const { headline, comment } = useCommentary()
+const { isAwake } = useKeepAwake()
 const store = useEventStore()
 
-// --- VueUse: Screen Management ---
-const mainScreen = ref<HTMLElement | null>(null)
+const screen = ref<HTMLElement | null>(null)
+const { isSupported, isFullscreen, toggle } = useFullscreen(screen)
+const { idle: isIdle } = useIdle(3000)
 
-// 1. Fullscreen
-// We bind it to the main wrapper to ensure background covers everything
-const { isFullscreen, toggle: toggleFullscreen } = useFullscreen(mainScreen)
+/** Turns false where 3D is missing or too slow, which then shows the flat rows. */
+const has3d = ref(true)
 
-// 2. Wake Lock
-const { isSupported: isWakeLockSupported, isActive: wakeLockActive, request: requestWakeLock } = useWakeLock()
+const next = computed(() => store.suggestions.slice(0, 3))
 
-// Attempt to request Wake Lock on mount or when entering fullscreen
-// (Note: Some browsers require a user gesture first, so we also trigger it on the button click)
-onMounted(() => {
-  if (isWakeLockSupported.value) {
-    requestWakeLock().catch(() => console.log('Wake Lock auto-start blocked (awaiting user gesture)'))
-  }
+const chartEnd = computed(() => Math.max(store.startedAt + MINUTE, store.clockAt))
+
+const totals = computed(() => [
+  t('stats.withMash', {
+    weight: t('stats.weight', { n: n(store.totalGrams / 1000, { minimumFractionDigits: 1, maximumFractionDigits: 1 }) }),
+    kcal: t('stats.kcal', { n: n(store.totalKcal) }),
+  }),
+  duration(chartEnd.value - store.startedAt),
+].join(', '))
+
+// --- The race: every row uses the same spacing, so its length shows the count ---
+
+const race = ref<ComponentPublicInstance | null>(null)
+const rows = ref<{ track: HTMLElement | null }[]>([])
+const { height: raceHeight } = useElementSize(race)
+const { width: trackWidth } = useElementSize(computed(() => rows.value[0]?.track))
+const maxCount = computed(() => store.ranking[0]?.count ?? 0)
+
+const pufferSize = computed(() => {
+  const rowHeight = raceHeight.value / Math.max(1, store.ranking.length)
+  // On a narrow screen puffers get smaller before they hide more than 60% of each other.
+  const widthLimit = trackWidth.value / (1 + 0.4 * Math.max(0, maxCount.value - 1))
+  return Math.max(24, Math.min(72, rowHeight * 0.86, widthLimit))
 })
+/** Puffers overlap once they no longer fit side by side. */
+const pufferStep = computed(() =>
+  Math.min(pufferSize.value * 1.04, Math.max(0, trackWidth.value - pufferSize.value) / Math.max(1, maxCount.value - 1)))
 
-// Re-request wake lock if we enter fullscreen (user gesture context usually allows this)
-watch(isFullscreen, (v) => {
-  if (v && isWakeLockSupported.value && !wakeLockActive.value) {
-    requestWakeLock()
-  }
-})
+// --- Charts ---
 
-// --- Existing Logic ---
+const guestLines = computed<ChartLine[]>(() => store.ranking
+  .filter(guest => guest.count > 0)
+  .map(guest => ({
+    id: guest.id,
+    name: guest.name,
+    points: cumulative(guest.logs, store.startedAt, chartEnd.value),
+    isHighlighted: guest.rank === 1,
+  })))
 
-// Connection Status Color
-const statusColor = computed(() => {
-   if (store.connectionStatus === 'CONNECTED') return 'bg-emerald-500 animate-pulse'
-   if (store.connectionStatus === 'CONNECTING') return 'bg-amber-500 animate-pulse'
-   return 'bg-red-500'
-})
-
-// Mock Moderator State
-const moderator = ref({
-  statusPhrase: "SYSTEM INITIALIZED",
-  targetPhrase: "Awaiting Input...",
-  timePhrase: "Phase 1: Warm Up"
-})
-
-// Mock AI Update
-useIntervalFn(async () => {
-  const stats = {
-      leaderboard: store.leaderboard,
-      total: store.totalCount
-  };
-  const time = new Date();
-
-  let timePhrase = "Phase: Warm Up";
-  if (time.getHours() > 18) timePhrase = "Phase: Evening Feast";
-  if (time.getHours() > 20) timePhrase = "Phase: Mid-Game Hunger";
-  if (time.getHours() > 22) timePhrase = "Phase: Satiety Critical";
-  if (time.getHours() < 4) timePhrase = "Phase: The Last Supper";
-
-
-  const leaderboard = stats.leaderboard || [];
-  const top = leaderboard[0];
-  const bottom = leaderboard.length > 1 ? leaderboard[leaderboard.length - 1] : null;
-
-  let status = "Event in progress";
-  let target = "Keep eating!";
-
-  if (top) {
-      status = `${top.name} is leading with ${top.count} units (${top.velocity} pp30m)`;
-  }
-
-  if (bottom) {
-      target = `${bottom.name} is lagging behind at ${bottom.velocity} pp30m. Pathetic.`;
-  } else if (top && top.count > 20) {
-      target = `Is ${top.name} even human? What a machine!`;
-  } else if (top && top.count > 10) {
-      target = `${top.name} is an absolute beast. Who can stop them?`;
-  } else if (top && top.count > 5) {
-      target = `${top.name} is on a roll!`;
-  }
-
-  moderator.value = {
-      statusPhrase: status.toUpperCase(),
-      targetPhrase: target,
-      timePhrase: timePhrase
-  };
-}, 5000)
-
+const totalLine = computed<ChartLine[]>(() => [{
+  id: 'total',
+  name: t('chart.total'),
+  points: cumulative(store.ranking.flatMap(guest => guest.logs), store.startedAt, chartEnd.value),
+  isHighlighted: true,
+}])
 </script>
+
+<style scoped>
+@reference "~/assets/css/main.css";
+
+.display {
+  @apply flex min-h-dvh flex-col gap-5 overflow-y-auto bg-cobalt-800 p-4 text-white sm:p-6;
+}
+
+.headline,
+.total {
+  font-size: clamp(2rem, 3.4vw, 4.5rem);
+}
+
+.remark {
+  font-size: clamp(1.1rem, 1.5vw, 1.9rem);
+}
+
+.laid-table {
+  @apply grid flex-1 content-center items-center gap-x-4 gap-y-8;
+  grid-template-columns: repeat(auto-fit, minmax(max(6rem, 14%), 1fr));
+}
+
+.laid-plate {
+  width: clamp(5rem, min(12vw, 20vh), 15rem);
+}
+
+.next-name {
+  font-size: 1.5em;
+}
+
+.content {
+  @apply flex flex-1 flex-col gap-8;
+}
+
+.table-3d {
+  aspect-ratio: var(--table-aspect);
+}
+
+.race {
+  @apply relative grid;
+  grid-auto-rows: 3.5rem;
+}
+
+.race-move {
+  transition: transform 700ms cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.side {
+  @apply flex flex-col gap-6;
+}
+
+.chart {
+  height: 16rem;
+}
+
+.controls {
+  @apply flex flex-wrap items-center justify-end gap-3;
+}
+
+.controls-floating {
+  @apply fixed bottom-4 right-4 z-20;
+}
+
+.screen-button {
+  @apply inline-flex min-h-11 items-center rounded-full bg-cobalt-700 px-5 font-semibold hover:bg-cobalt-600;
+}
+
+/* On a TV or laptop everything fits on one screen, however many guests there are. */
+@media (min-width: 1024px) {
+  .display {
+    height: 100dvh;
+    padding: 2.2vw 2.6vw 1.4vw;
+    overflow: hidden;
+  }
+
+  .content {
+    @apply grid min-h-0;
+    grid-template-columns: minmax(0, 1.75fr) minmax(0, 1fr);
+    gap: 3vw;
+  }
+
+  /* The table gets the most room, and all of it before the first puffer. */
+  .content-table {
+    grid-template-columns: minmax(0, 2.5fr) minmax(0, 1fr);
+    gap: 1.5vw;
+  }
+
+  .content-alone {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .table-3d {
+    @apply min-h-0;
+    aspect-ratio: auto;
+  }
+
+  .race {
+    @apply min-h-0;
+    grid-template-rows: repeat(var(--rows), minmax(0, 5.5rem));
+    font-size: clamp(0.8rem, min(1vw, calc(46vh / var(--rows))), 1.35rem);
+  }
+
+  .side {
+    @apply min-h-0;
+    font-size: clamp(1rem, 1.1vw, 1.4rem);
+  }
+
+  .chart {
+    @apply min-h-0 flex-1;
+    height: auto;
+  }
+}
+</style>
