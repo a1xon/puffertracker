@@ -1,13 +1,12 @@
 // Where the plates stand and where the camera looks from. Pure numbers, so it can be tested.
-import { MASH_HEIGHT, PLATE_RADIUS, PLATE_TOP, PUFFER_HEIGHT } from './food'
+import { PLATE_RADIUS, PLATE_TOP } from './shapes.ts'
 
-export const LAYER = PUFFER_HEIGHT + MASH_HEIGHT
-/** Camera angle above the table. 90° is straight from above, where stacks would all look the same. */
-export const CAMERA_ANGLE = 54 * Math.PI / 180
+/** Camera angle above the table. 90° is straight from above, where a heap would look flat. */
+export const CAMERA_ANGLE = 60 * Math.PI / 180
 
 const COLUMN_WIDTH = 3.75
 /** Free table in front of a plate for the guest's name. */
-export const LABEL_DEPTH = 1.35
+export const LABEL_DEPTH = 1.25
 const GAP = 0.2
 
 export interface Spot {
@@ -20,10 +19,11 @@ export interface TableLayout {
   columns: number
 }
 
-export const stackHeight = (count: number) => PLATE_TOP + count * LAYER + (count ? 0.2 : 0)
+/** The most room upwards that a heap of this many puffers needs. */
+export const heapHeight = (count: number) => PLATE_TOP + (count ? 0.3 + 0.09 * count : 0)
 
-/** How much table a stack hides behind the middle of its plate. */
-const hidden = (count: number) => Math.max(PLATE_RADIUS, 1.1 + stackHeight(count) / Math.tan(CAMERA_ANGLE))
+/** How much table a heap hides behind the middle of its plate. */
+const hidden = (count: number) => Math.max(PLATE_RADIUS, 0.8 + heapHeight(count) / Math.tan(CAMERA_ANGLE))
 
 function rowDepths(counts: number[], columns: number): number[] {
   const depths: number[] = []
@@ -39,7 +39,7 @@ function pictureSize(counts: number[], columns: number) {
   const depth = rowDepths(counts, columns).reduce((sum, value) => sum + value, 0)
   return {
     width: Math.min(columns, Math.max(1, counts.length)) * COLUMN_WIDTH,
-    height: (depth + PLATE_RADIUS * 2 + LABEL_DEPTH) * Math.sin(CAMERA_ANGLE) + stackHeight(counts[0] ?? 0) * Math.cos(CAMERA_ANGLE),
+    height: (depth + PLATE_RADIUS * 2 + LABEL_DEPTH) * Math.sin(CAMERA_ANGLE) + heapHeight(counts[0] ?? 0) * Math.cos(CAMERA_ANGLE),
   }
 }
 
@@ -50,8 +50,8 @@ export function tableAspect(counts: number[], columns: number): number {
 }
 
 /**
- * Plates in rows, best guest first. The tall stacks end up in the back row, where they hide nobody,
- * and every row leaves enough room for the stacks in front of it.
+ * Plates in rows, best guest first. The big heaps end up in the back row, where they hide nobody,
+ * and every row leaves enough room for the heaps in front of it.
  */
 export function layOutTable(counts: number[], aspect: number): TableLayout {
   let best = { columns: 1, scale: 0 }

@@ -1,21 +1,23 @@
 // The 3D table: one plate per guest, one puffer and one spoon of Apfelmus per puffer eaten.
+// How the puffers fall was worked out beforehand (see physics.ts); here the recording is played.
 // It only draws when something moves, so a TV that shows it all evening stays cool.
 import {
-  BufferGeometry, Color, DirectionalLight, Euler, HemisphereLight, InstancedMesh, Material, Matrix4,
-  Mesh, MeshPhysicalMaterial, NeutralToneMapping, Object3D, PMREMGenerator, PerspectiveCamera,
-  PlaneGeometry, Quaternion, Scene, ShadowMaterial, Vector3, WebGLRenderer,
+  BufferGeometry, Color, DirectionalLight, HemisphereLight, InstancedBufferAttribute, InstancedMesh, Material, Matrix4,
+  Mesh, MeshDepthMaterial, MeshPhysicalMaterial, NeutralToneMapping, Object3D, PMREMGenerator, PerspectiveCamera,
+  PlaneGeometry, Quaternion, Scene, ShadowMaterial, SphereGeometry, Vector3, WebGLRenderer,
 } from 'three'
+import type { WebGLProgramParametersWithUniforms } from 'three'
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'
-import {
-  MASH_HEIGHT, PLATE_RADIUS, PLATE_TOP, PUFFER_HEIGHT,
-  createMash, createPlate, createPuffer, createRandom,
-} from './food'
-import { CAMERA_ANGLE, LABEL_DEPTH, LAYER, layOutTable, stackHeight } from './layout'
+import { createPlate, createPuffer } from './food.ts'
+import { CAMERA_ANGLE, LABEL_DEPTH, heapHeight, layOutTable } from './layout.ts'
+import type { Pose } from './physics.ts'
+import type { Pile } from './piles.ts'
+import { Puddle } from './sauce.ts'
+import { BEND_GLSL, FRAME_RATE, PLATE_RADIUS, PLATE_TOP, PUFFER_SHAPES, SAUCE_SPOT, clamp, createRandom, mix } from './shapes.ts'
 
 export interface StageGuest {
   id: string
-  /** One id per puffer, the oldest first. */
-  puffers: string[]
+  count: number
 }
 
 /** Where a guest's name goes, in pixels: the middle of the space in front of the plate. */
@@ -27,28 +29,31 @@ export interface LabelSpot {
   scale: number
 }
 
-const PUFFER_SHAPES = 6
-const MASH_SHAPES = 4
-const FALL_TIME = 520
-const SPOON_TIME = 380
+const POUR_TIME = 420
 const MOVE_TIME = 900
-const FALL_HEIGHT = 5
 const MARGIN = 0.03
-
-interface Layer {
-  id: string
-  shape: number
-  mashShape: number
-  puffer: Matrix4
-  mash: Matrix4
-  tint: Color
-  /** When the puffer started to fall, or -Infinity if it was there from the beginning. */
-  since: number
-}
 
 interface Plate {
   id: string
-  layers: Layer[]
+  /** The heap of this guest. Everybody has another one. */
+  pile: Pile
+  /** The plate is turned a little, so that not every puddle is in the same place. */
+  turn: Quaternion
+  tints: Color[]
+  count: number
+  /** So many puffers lie still, and the next one is this many frames into its fall (0 when there is none). */
+  settled: number
+  frame: number
+  /** Spoons that were poured, and how many of them have already spread out. */
+  poured: number
+  spread: number
+  /** How much of the last spoon still stands out of the puddle. */
+  heap: number
+  /** From 0 to 1 while a spoonful falls. */
+  pour: number | null
+  puddle: Puddle
+  sauce: Mesh
+  shown: string
   from: Vector3
   to: Vector3
   movedAt: number
@@ -62,7 +67,6 @@ interface View {
 const easeInOut = (t: number) => t < 0.5 ? 4 * t ** 3 : 1 - (-2 * t + 2) ** 3 / 2
 const progress = (now: number, since: number, duration: number) =>
   duration <= 0 ? 1 : Math.min(1, Math.max(0, (now - since) / duration))
-const overshoot = (t: number) => 1 + 2.4 * (t - 1) ** 3 + 1.4 * (t - 1) ** 2
 
 function hash(text: string): number {
   let value = 2166136261
@@ -70,45 +74,64 @@ function hash(text: string): number {
   return value >>> 0
 }
 
-/** Many copies of one shape, drawn at once. Grows when it runs out of room. */
-class Copies {
-  private mesh: InstancedMesh
-  private used = 0
+/** Lets a material bend every copy in its own way. */
+function bendable<T extends Material>(material: T): T {
+  material.onBeforeCompile = (shader: WebGLProgramParametersWithUniforms) => {
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', `#include <common>\nattribute vec4 bendA;\nattribute vec4 bendB;\n${BEND_GLSL}`)
+      .replace('#include <beginnormal_vertex>', `#include <beginnormal_vertex>
+        vec3 slope = bendAt(position.xz, bendA, bendB);
+        objectNormal = normalize(vec3(objectNormal.x - slope.y * objectNormal.y, objectNormal.y, objectNormal.z - slope.z * objectNormal.y));`)
+      .replace('#include <begin_vertex>', `#include <begin_vertex>
+        transformed.y += bendAt(position.xz, bendA, bendB).x;`)
+  }
+  material.customProgramCacheKey = () => 'bendable'
+  return material
+}
 
-  constructor(private scene: Scene, private geometry: BufferGeometry, private material: Material) {
-    this.mesh = this.create(16)
+/** Many copies of one shape, drawn at once. */
+class Copies {
+  private mesh!: InstancedMesh
+  private capacity = 0
+  private used = 0
+  private bends: [InstancedBufferAttribute, InstancedBufferAttribute] | null = null
+
+  constructor(private scene: Scene, private geometry: BufferGeometry, private material: Material, private shadowMaterial?: Material) {
+    this.reserve(12)
   }
 
-  private create(capacity: number) {
-    const mesh = new InstancedMesh(this.geometry, this.material, capacity)
-    mesh.castShadow = true
-    mesh.receiveShadow = true
-    mesh.frustumCulled = false
-    this.scene.add(mesh)
-    return mesh
+  reserve(count: number) {
+    if (count <= this.capacity) return
+    if (this.capacity) {
+      this.scene.remove(this.mesh)
+      this.mesh.dispose()
+      this.geometry.dispose()
+    }
+    this.capacity = Math.ceil(count * 1.5)
+    if (this.shadowMaterial) {
+      this.bends = [new InstancedBufferAttribute(new Float32Array(this.capacity * 4), 4), new InstancedBufferAttribute(new Float32Array(this.capacity * 4), 4)]
+      this.geometry.setAttribute('bendA', this.bends[0])
+      this.geometry.setAttribute('bendB', this.bends[1])
+    }
+    this.mesh = new InstancedMesh(this.geometry, this.material, this.capacity)
+    if (this.shadowMaterial) this.mesh.customDepthMaterial = this.shadowMaterial
+    this.mesh.castShadow = true
+    this.mesh.receiveShadow = true
+    this.mesh.frustumCulled = false
+    this.scene.add(this.mesh)
   }
 
   begin() {
     this.used = 0
   }
 
-  add(matrix: Matrix4, tint: Color) {
-    if (this.used === this.mesh.instanceMatrix.count) {
-      const old = this.mesh
-      this.mesh = this.create(this.used * 2)
-      const color = new Color()
-      const copy = new Matrix4()
-      for (let index = 0; index < this.used; index++) {
-        old.getMatrixAt(index, copy)
-        old.getColorAt(index, color)
-        this.mesh.setMatrixAt(index, copy)
-        this.mesh.setColorAt(index, color)
-      }
-      this.scene.remove(old)
-      old.dispose()
-    }
+  add(matrix: Matrix4, tint: Color, pose?: Pose) {
     this.mesh.setMatrixAt(this.used, matrix)
     this.mesh.setColorAt(this.used, tint)
+    if (pose) {
+      this.bends?.[0].setXYZW(this.used, pose[7]!, pose[8]!, pose[9]!, pose[10]!)
+      this.bends?.[1].setXYZW(this.used, pose[11]!, pose[12]!, pose[13]!, 0)
+    }
     this.used++
   }
 
@@ -116,6 +139,7 @@ class Copies {
     this.mesh.count = this.used
     this.mesh.instanceMatrix.needsUpdate = true
     if (this.mesh.instanceColor) this.mesh.instanceColor.needsUpdate = true
+    this.bends?.forEach((attribute) => { attribute.needsUpdate = true })
   }
 
   dispose() {
@@ -131,14 +155,12 @@ export class Stage {
   private renderer: WebGLRenderer
   private scene = new Scene()
   private camera = new PerspectiveCamera(9, 1, 5, 900)
-  private sun = new DirectionalLight('#fff1da', 3.1)
+  private sun = new DirectionalLight('#fffaf3', 3.15)
   private materials: Material[]
+  private mash: Material
   private plateCopies: Copies
-  /** With all strands, for the puffer on top of a stack. */
-  private topPuffers: Copies[]
-  private buriedPuffers: Copies[]
-  private heaps: Copies[]
-  private pressedMash: Copies[]
+  private puffers: Copies[]
+  private spoonfuls: Copies
   private environment: { dispose: () => void } | null = null
 
   private plates: Plate[] = []
@@ -150,9 +172,10 @@ export class Stage {
   private height = 0
   private frame = 0
   private isFirst = true
+  private drawnAt: number | null = null
 
   /** Throws when the browser has no WebGL, or only a slow one without a graphics card. */
-  constructor(canvas: HTMLCanvasElement, private onLabels: (labels: LabelSpot[]) => void, private isStill: () => boolean) {
+  constructor(canvas: HTMLCanvasElement, private onLabels: (labels: LabelSpot[]) => void, private isStill: () => boolean, private piles: Pile[]) {
     this.renderer = new WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'high-performance', failIfMajorPerformanceCaveat: true })
     // Some browsers do not admit that the processor does the drawing, which takes seconds per picture.
     const gl = this.renderer.getContext()
@@ -162,36 +185,35 @@ export class Stage {
       throw new Error('3D without a graphics card is too slow')
     }
     this.renderer.toneMapping = NeutralToneMapping
-    this.renderer.toneMappingExposure = 1.02
+    this.renderer.toneMappingExposure = 0.98
     this.renderer.shadowMap.enabled = true
 
     this.surround()
-    this.scene.environmentIntensity = 0.38
+    this.scene.environmentIntensity = 0.34
 
     this.sun.castShadow = true
     this.sun.shadow.mapSize.set(2048, 2048)
     this.sun.shadow.bias = -0.0004
     this.sun.shadow.normalBias = 0.012
-    this.sun.shadow.radius = 5
-    this.scene.add(this.sun, this.sun.target, new HemisphereLight('#dfe8ff', '#7a4a1c', 0.55))
+    this.sun.shadow.radius = 3.5
+    this.scene.add(this.sun, this.sun.target, new HemisphereLight('#f2f5fb', '#6b5138', 0.3))
 
-    const table = new Mesh(new PlaneGeometry(600, 600), new ShadowMaterial({ color: '#050d2c', opacity: 0.55 }))
+    const table = new Mesh(new PlaneGeometry(600, 600), new ShadowMaterial({ color: '#03060f', opacity: 0.42 }))
     table.rotation.x = -Math.PI / 2
     table.receiveShadow = true
     this.scene.add(table)
 
-    // A little oil on the crust, and a wet shine on the Apfelmus.
-    const crust = new MeshPhysicalMaterial({ vertexColors: true, roughness: 0.62, clearcoat: 0.28, clearcoatRoughness: 0.42 })
-    const mash = new MeshPhysicalMaterial({ vertexColors: true, roughness: 0.42, clearcoat: 0.55, clearcoatRoughness: 0.3, emissive: '#6b4a10', emissiveIntensity: 0.16 })
-    const enamel = new MeshPhysicalMaterial({ vertexColors: true, roughness: 0.35, clearcoat: 0.8, clearcoatRoughness: 0.12 })
-    this.materials = [crust, mash, enamel, table.material]
+    // A little oil on the crust, a wet shine on the Apfelmus, and a silky glaze on the plates.
+    const crust = bendable(new MeshPhysicalMaterial({ vertexColors: true, roughness: 0.68, clearcoat: 0.18, clearcoatRoughness: 0.45 }))
+    const crustShadow = bendable(new MeshDepthMaterial())
+    const glaze = new MeshPhysicalMaterial({ vertexColors: true, roughness: 0.55, clearcoat: 0.2, clearcoatRoughness: 0.35 })
+    this.mash = new MeshPhysicalMaterial({ vertexColors: true, roughness: 0.45, clearcoat: 0.45, clearcoatRoughness: 0.3 })
+    const spoonful = new MeshPhysicalMaterial({ color: '#e3d8ad', roughness: 0.45, clearcoat: 0.45, clearcoatRoughness: 0.3 })
+    this.materials = [crust, crustShadow, glaze, this.mash, spoonful, table.material]
 
-    const each = <T>(count: number, make: (index: number) => T) => Array.from({ length: count }, (_, index) => make(index))
-    this.plateCopies = new Copies(this.scene, createPlate(), enamel)
-    this.topPuffers = each(PUFFER_SHAPES, index => new Copies(this.scene, createPuffer(index + 1, false), crust))
-    this.buriedPuffers = each(PUFFER_SHAPES, index => new Copies(this.scene, createPuffer(index + 1, true), crust))
-    this.heaps = each(MASH_SHAPES, index => new Copies(this.scene, createMash(index + 1, false), mash))
-    this.pressedMash = each(MASH_SHAPES, index => new Copies(this.scene, createMash(index + 1, true), mash))
+    this.plateCopies = new Copies(this.scene, createPlate(), glaze)
+    this.puffers = PUFFER_SHAPES.map((_, shape) => new Copies(this.scene, createPuffer(shape), crust, crustShadow))
+    this.spoonfuls = new Copies(this.scene, new SphereGeometry(0.17, 24, 16), spoonful)
 
     // After sleep or a driver reset the graphics card has forgotten everything that was drawn into a texture.
     canvas.addEventListener('webglcontextrestored', () => {
@@ -200,7 +222,7 @@ export class Stage {
     })
   }
 
-  /** The bright room that shines on the oil and the enamel. */
+  /** The bright room that shines on the oil and the glaze. */
   private surround() {
     this.environment?.dispose()
     const generator = new PMREMGenerator(this.renderer)
@@ -211,7 +233,7 @@ export class Stage {
   }
 
   private get copies(): Copies[] {
-    return [this.plateCopies, ...this.topPuffers, ...this.buriedPuffers, ...this.heaps, ...this.pressedMash]
+    return [this.plateCopies, ...this.puffers, this.spoonfuls]
   }
 
   setSize(width: number, height: number) {
@@ -226,61 +248,75 @@ export class Stage {
     this.arrange(true)
   }
 
-  /** Shows these guests, the best first. New puffers fall from above. */
+  /** Shows these guests, the best first. New puffers fall from above, and those taken back rise again. */
   setGuests(guests: StageGuest[]) {
-    const now = performance.now()
     const known = new Map(this.plates.map(plate => [plate.id, plate]))
+    const isAtOnce = this.isFirst || this.isStill()
+    const staying = new Set(guests.map(guest => guest.id))
+    for (const plate of this.plates) {
+      if (staying.has(plate.id)) continue
+      this.scene.remove(plate.sauce)
+      plate.puddle.dispose()
+      known.delete(plate.id)
+    }
+    // Always in the same order, so that a guest keeps the same heap after a reload.
+    for (const { id } of [...guests].sort((a, b) => a.id < b.id ? -1 : 1)) {
+      if (!known.has(id)) known.set(id, this.lay(id, [...known.values()]))
+    }
     this.plates = guests.map((guest) => {
-      const plate = known.get(guest.id)
-      const layers = new Map(plate?.layers.map(layer => [layer.id, layer]))
-      return {
-        id: guest.id,
-        from: plate?.from ?? new Vector3(NaN),
-        to: plate?.to ?? new Vector3(NaN),
-        movedAt: plate?.movedAt ?? -Infinity,
-        layers: this.stack(guest, id => layers.get(id)?.since ?? (this.isFirst || this.isStill() ? -Infinity : now)),
+      const plate = known.get(guest.id)!
+      plate.count = Math.min(guest.count, plate.pile.size)
+      if (isAtOnce) {
+        plate.settled = plate.poured = plate.spread = plate.count
+        plate.frame = plate.heap = 0
+        plate.pour = null
       }
+      return plate
     })
+    // Room for every puffer that can lie on the table, whichever shapes it takes.
+    const needed = PUFFER_SHAPES.map(() => 0)
+    for (const { pile, count, settled } of this.plates) {
+      for (const drop of pile.drops.slice(0, Math.max(count, settled + 1))) needed[drop.shape]!++
+    }
+    this.puffers.forEach((copies, shape) => copies.reserve(needed[shape]!))
+    this.plateCopies.reserve(guests.length)
+    this.spoonfuls.reserve(guests.length)
     if (guests.length) this.isFirst = false
     this.arrange(false)
   }
 
-  /** Piles up the puffers by hand: turned, a bit crooked, never quite in the middle. */
-  private stack(guest: StageGuest, since: (id: string) => number): Layer[] {
-    let leanX = 0
-    let leanZ = 0
-    return guest.puffers.map((id, index) => {
-      const random = createRandom(hash(id))
-      const off = () => random() - 0.5
-      leanX = (leanX + off() * 0.17) * 0.86
-      leanZ = (leanZ + off() * 0.17) * 0.86
-      const base = PLATE_TOP + index * LAYER
-      const size = 1 + off() * 0.13
-      const tilt = new Quaternion().setFromEuler(new Euler(off() * 0.11, 0, off() * 0.11))
-      const turned = (angle: number) => tilt.clone().multiply(new Quaternion().setFromAxisAngle(UP, angle))
-      const shade = 1 + off() * 0.3
-      return {
-        id,
-        shape: Math.floor(random() * PUFFER_SHAPES),
-        mashShape: Math.floor(random() * MASH_SHAPES),
-        tint: new Color(shade, shade * (1 + off() * 0.05), shade * (1 + off() * 0.08)),
-        puffer: new Matrix4().compose(
-          new Vector3(leanX, base + PUFFER_HEIGHT / 2, leanZ), turned(random() * Math.PI * 2), new Vector3(size, 1, size),
-        ),
-        mash: new Matrix4().compose(
-          new Vector3(leanX + off() * 0.14, base + PUFFER_HEIGHT * 0.93, leanZ + off() * 0.14),
-          turned(random() * Math.PI * 2), new Vector3(1, 1, 1),
-        ),
-        since: since(id),
-      }
-    })
+  /** Puts down a new plate, with a heap that no other guest has while there are enough of them. */
+  private lay(id: string, others: Plate[]): Plate {
+    const seed = hash(id)
+    const random = createRandom(seed)
+    const uses = this.piles.map(pile => others.filter(other => other.pile === pile).length)
+    const fewest = Math.min(...uses)
+    let choice = seed % this.piles.length
+    while (uses[choice] !== fewest) choice = (choice + 1) % this.piles.length
+    const pile = this.piles[choice]!
+    const puddle = new Puddle(seed % 1000)
+    const sauce = new Mesh(puddle.geometry, this.mash)
+    sauce.castShadow = true
+    sauce.receiveShadow = true
+    sauce.frustumCulled = false
+    this.scene.add(sauce)
+    return {
+      id, pile, puddle, sauce,
+      turn: new Quaternion().setFromAxisAngle(UP, mix(-0.75, 0.55, random())),
+      tints: pile.drops.map(() => {
+        const shade = mix(0.68, 1.2, random())
+        return new Color(shade, shade * mix(0.95, 1.02, random()), shade * mix(0.9, 1.05, random()))
+      }),
+      count: 0, settled: 0, frame: 0, poured: 0, spread: 0, heap: 0, pour: null, shown: '',
+      from: new Vector3(NaN), to: new Vector3(NaN), movedAt: -Infinity,
+    }
   }
 
   /** Sends plates and camera to where they belong now. */
   private arrange(atOnce: boolean) {
     if (!this.width || !this.plates.length) return this.draw()
     const now = performance.now()
-    const { spots } = layOutTable(this.plates.map(plate => plate.layers.length), this.width / this.height)
+    const { spots } = layOutTable(this.plates.map(plate => plate.count), this.width / this.height)
 
     this.plates.forEach((plate, index) => {
       const { x, z } = spots[index]!
@@ -315,8 +351,8 @@ export class Stage {
 
   /** The closest view that shows every plate, stack and name. */
   private fit(): View {
-    const points = this.plates.flatMap(({ to, layers }) => {
-      const top = stackHeight(layers.length)
+    const points = this.plates.flatMap(({ to, count }) => {
+      const top = heapHeight(count)
       const front = to.z + PLATE_RADIUS + LABEL_DEPTH
       return [
         new Vector3(to.x - PLATE_RADIUS - 0.1, 0, front), new Vector3(to.x + PLATE_RADIUS + 0.1, 0, front),
@@ -353,6 +389,7 @@ export class Stage {
     this.frame = 0
     if (!this.width || !this.viewTo || !this.viewFrom) return
     const now = performance.now()
+    const passed = this.drawnAt === null ? 0 : Math.min(100, now - this.drawnAt)
     let isMoving = false
 
     const viewShare = progress(now, this.viewMovedAt, MOVE_TIME)
@@ -369,60 +406,103 @@ export class Stage {
     for (const plate of this.plates) {
       const place = this.position(plate, now)
       isMoving ||= progress(now, plate.movedAt, MOVE_TIME) < 1
-      isMoving = this.drawPlate(plate, place, now) || isMoving
+      isMoving = this.advance(plate, passed) || isMoving
+      this.drawPlate(plate, place)
       labels.push(this.label(plate.id, place))
     }
     for (const copies of this.copies) copies.end()
 
     this.renderer.render(this.scene, this.camera)
     this.onLabels(labels)
+    this.drawnAt = isMoving ? now : null
     if (isMoving) this.draw()
     // Nothing follows the last picture, so wait until the graphics card is done with it.
     // Otherwise the browser may show it half finished, for example without the plates.
     else this.renderer.getContext().finish()
   }
 
-  private drawPlate(plate: Plate, place: Vector3, now: number): boolean {
-    const move = new Matrix4().makeTranslation(place)
-    const matrix = new Matrix4()
-    let isMoving = false
-    this.plateCopies.add(move, WHITE)
-
-    plate.layers.forEach((layer, index) => {
-      const fall = progress(now, layer.since, FALL_TIME)
-      const spoon = progress(now, layer.since + FALL_TIME, SPOON_TIME)
-      isMoving ||= spoon < 1
-      const above = plate.layers[index + 1]
-      const isCovered = above !== undefined && progress(now, above.since, FALL_TIME) === 1
-
-      // It falls, and gives a little when it lands.
-      const landing = Math.sin(Math.min(1, spoon * 2) * Math.PI) * (fall === 1 ? 0.16 : 0)
-      matrix.makeTranslation(0, (1 - fall ** 2) * FALL_HEIGHT, 0).multiply(move).multiply(layer.puffer)
-      if (landing) matrix.multiply(new Matrix4().makeScale(1 + landing * 0.25, 1 - landing, 1 + landing * 0.25))
-      const shapes = isCovered ? this.buriedPuffers : this.topPuffers
-      shapes[layer.shape]!.add(matrix, layer.tint)
-
-      if (spoon > 0) {
-        matrix.copy(move).multiply(layer.mash)
-        if (spoon < 1) {
-          const size = Math.max(0.01, overshoot(spoon))
-          matrix.multiply(new Matrix4().makeTranslation(0, (1 - spoon) ** 2 * 1.2, 0)).multiply(new Matrix4().makeScale(size, size, size))
-        }
-        const spoons = isCovered ? this.pressedMash : this.heaps
-        spoons[layer.mashShape]!.add(matrix, WHITE)
+  /** Moves the food on one plate on by some milliseconds. Returns whether there is more to come. */
+  private advance(plate: Plate, passed: number): boolean {
+    const { pile, count } = plate
+    const isFalling = count > plate.settled
+    if (isFalling || plate.frame > 0) {
+      const length = pile.framesOf(plate.settled + 1)
+      // Several at once fall faster, one after the other.
+      const waiting = Math.max(0, count - plate.settled - 1)
+      const step = passed / 1000 * FRAME_RATE
+      plate.frame += isFalling ? step * (1 + waiting * 0.8) : -step * 2.2
+      if (plate.frame >= length) {
+        plate.settled++
+        plate.frame = 0
       }
-    })
-    return isMoving
+      plate.frame = Math.max(0, plate.frame)
+    } else if (count < plate.settled) {
+      plate.settled--
+      plate.frame = pile.framesOf(plate.settled + 1)
+    }
+
+    const due = Math.min(count, plate.settled + (isFalling && plate.frame > 9 ? 1 : 0))
+    if (plate.poured > due) plate.poured = due
+    if (plate.pour !== null) {
+      plate.pour += passed / POUR_TIME
+      if (plate.pour >= 1) {
+        plate.pour = null
+        plate.poured = Math.min(due, plate.poured + 1)
+        plate.heap = 1
+      }
+    } else if (plate.poured < due) {
+      plate.pour = 0
+    }
+    // Thick sauce sinks slowly.
+    const rest = Math.exp(-passed / 420)
+    plate.spread = plate.poured + (plate.spread - plate.poured) * rest
+    plate.heap *= rest
+    if (Math.abs(plate.spread - plate.poured) < 0.004) plate.spread = plate.poured
+    if (plate.heap < 0.01) plate.heap = 0
+
+    return plate.settled !== count || plate.frame > 0 || plate.pour !== null || plate.poured !== count
+      || plate.spread !== plate.poured || plate.heap > 0
   }
 
-  /** Late light from the back left, wide enough for the whole table. */
+  private drawPlate(plate: Plate, place: Vector3) {
+    const { pile, settled, frame } = plate
+    const base = new Matrix4().compose(place, plate.turn, new Vector3(1, 1, 1))
+    const matrix = new Matrix4()
+    this.plateCopies.add(base, WHITE)
+
+    const poses = frame > 0 ? pile.poses(settled + 1, frame) : pile.poses(settled)
+    poses.forEach((pose, index) => {
+      const { shape, size } = pile.drops[index]!
+      // A puffer in the air grows out of nothing in its first moments.
+      const scale = size * (index === settled ? clamp(frame / 2.5, 0.01) : 1)
+      matrix.compose(new Vector3(pose[0], pose[1], pose[2]), new Quaternion(pose[3], pose[4], pose[5], pose[6]), new Vector3(scale, scale, scale)).premultiply(base)
+      this.puffers[shape]!.add(matrix, plate.tints[index]!, pose)
+    })
+
+    plate.sauce.visible = plate.spread > 0.02
+    if (plate.sauce.visible) {
+      const look = `${plate.spread} ${plate.heap}`
+      if (look !== plate.shown) plate.puddle.update(plate.spread, plate.heap)
+      plate.shown = look
+      plate.sauce.matrixAutoUpdate = false
+      plate.sauce.matrix.copy(base)
+      plate.sauce.matrixWorldNeedsUpdate = true
+    }
+    if (plate.pour !== null) {
+      const height = mix(2, PLATE_TOP + 0.15, plate.pour ** 2)
+      matrix.compose(new Vector3(SAUCE_SPOT.x, height, SAUCE_SPOT.z), new Quaternion(), new Vector3(1, 1.1, 1).multiplyScalar(clamp(plate.pour * 5, 0.01))).premultiply(base)
+      this.spoonfuls.add(matrix, WHITE)
+    }
+  }
+
+  /** Soft light from the back right, so that the Apfelmus is never in the shade. Wide enough for the whole table. */
   private lightUp() {
     const xs = this.plates.map(plate => plate.to.x)
     const zs = this.plates.map(plate => plate.to.z)
     const middle = new Vector3((Math.min(...xs) + Math.max(...xs)) / 2, 0, (Math.min(...zs) + Math.max(...zs)) / 2)
-    const tallest = Math.max(...this.plates.map(plate => stackHeight(plate.layers.length)))
+    const tallest = Math.max(...this.plates.map(plate => heapHeight(plate.count)))
     const reach = Math.hypot(Math.max(...xs) - middle.x, Math.max(...zs) - middle.z) + PLATE_RADIUS + tallest * 0.6 + 1
-    this.sun.position.copy(middle).add(new Vector3(-0.62, 1.15, -0.5).multiplyScalar(40))
+    this.sun.position.copy(middle).add(new Vector3(0.85, 1.05, -0.45).multiplyScalar(40))
     this.sun.target.position.copy(middle)
     const { camera } = this.sun.shadow
     if (camera.right === reach) return
@@ -444,6 +524,7 @@ export class Stage {
   dispose() {
     cancelAnimationFrame(this.frame)
     this.copies.forEach(copies => copies.dispose())
+    this.plates.forEach(plate => plate.puddle.dispose())
     this.materials.forEach(material => material.dispose())
     this.scene.traverse((object: Object3D) => { if (object instanceof Mesh) object.geometry.dispose() })
     this.environment?.dispose()

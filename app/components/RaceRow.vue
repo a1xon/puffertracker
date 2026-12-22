@@ -1,10 +1,10 @@
 <!-- One guest in the race: every puffer eaten is one puffer on the row. -->
 <template>
   <li class="grid items-center gap-x-4" :class="{ compact }">
-    <span class="text-right font-bold text-cobalt-300">{{ guest.rank }}</span>
+    <span class="text-right font-bold text-navy-300">{{ guest.rank }}</span>
     <span class="row-label min-w-0">
-      <span class="row-name block truncate font-bold leading-tight" :class="{ 'text-puffer-300': isLeading, 'text-cobalt-300': !isLeading && guest.status !== 'active' }">{{ guest.name }}</span>
-      <span class="block truncate leading-tight text-cobalt-300">{{ note(guest) }}</span>
+      <span class="row-name block truncate font-bold leading-tight" :class="{ 'text-puffer-300': isLeading, 'text-navy-300': !isLeading && guest.status !== 'active' }">{{ guest.name }}</span>
+      <span class="block truncate leading-tight text-navy-300">{{ note(guest) }}</span>
     </span>
     <span class="row-count text-right font-display leading-none" :class="{ 'text-puffer-300': isLeading }">{{ guest.count }}</span>
     <span ref="track" class="relative h-full" :class="{ 'opacity-50': guest.status !== 'active' }" aria-hidden="true">

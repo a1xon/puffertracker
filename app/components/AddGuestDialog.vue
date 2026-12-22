@@ -5,7 +5,7 @@
       <GuestFields ref="fields" v-model:name="name" v-model:gender="gender" />
       <p v-if="isTaken" class="rounded-2xl bg-puffer-200 px-4 py-3">{{ t('addGuest.nameTaken', { name: name.trim() }) }}</p>
       <button class="button button-primary" :disabled="!name.trim()">{{ t('addGuest.submit') }}</button>
-      <p class="min-h-6 text-center text-cobalt-700" aria-live="polite">
+      <p class="min-h-6 text-center text-navy-700" aria-live="polite">
         {{ lastAdded && t('addGuest.added', { name: lastAdded }) }}
       </p>
     </form>

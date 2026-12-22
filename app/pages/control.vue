@@ -1,37 +1,37 @@
 <template>
   <div class="flex min-h-dvh flex-col">
     <!-- On small screens the title row scrolls away and only what is needed while counting stays. -->
-    <header class="on-cobalt sticky top-0 z-40 bg-cobalt-800 pt-[env(safe-area-inset-top)] text-white max-sm:-top-16 [@media(max-height:500px)]:-top-16">
+    <header class="on-navy sticky top-0 z-40 bg-navy-800 pt-[env(safe-area-inset-top)] text-white max-sm:-top-16 [@media(max-height:500px)]:-top-16">
       <div class="mx-auto flex h-16 max-w-7xl items-center gap-4 px-4">
         <h1 class="min-w-0 flex-1 truncate font-display text-2xl">Puffertracker</h1>
         <p class="text-lg font-semibold">{{ t('stats.puffers', { n: n(store.totalCount) }, store.totalCount) }}</p>
-        <button class="-mr-2 grid h-12 w-12 place-items-center rounded-full hover:bg-cobalt-600" :aria-label="t('menu.title')" @click="dialog = 'menu'">
+        <button class="-mr-2 grid h-12 w-12 place-items-center rounded-full hover:bg-navy-600" :aria-label="t('menu.title')" @click="dialog = 'menu'">
           <AppIcon name="menu" />
         </button>
       </div>
 
       <p v-if="store.isOffline" class="bg-danger px-4 py-2 text-center font-semibold" role="alert">{{ t('error.offline') }}</p>
 
-      <div v-if="store.config.isFrozen" class="bg-puffer-300 text-cobalt-900">
+      <div v-if="store.config.isFrozen" class="bg-puffer-300 text-navy-900">
         <div class="mx-auto flex max-w-7xl items-center justify-between gap-3 px-4 py-2">
           <p class="font-semibold">{{ t('frozen.notice') }}</p>
-          <button class="min-h-11 shrink-0 rounded-full bg-cobalt-800 px-4 font-semibold text-white" @click="attempt(() => store.setFrozen(false))">
+          <button class="min-h-11 shrink-0 rounded-full bg-navy-800 px-4 font-semibold text-white" @click="attempt(() => store.setFrozen(false))">
             {{ t('frozen.resume') }}
           </button>
         </div>
       </div>
-      <div v-else-if="store.isFromEarlier" class="bg-puffer-300 text-cobalt-900">
+      <div v-else-if="store.isFromEarlier" class="bg-puffer-300 text-navy-900">
         <div class="mx-auto flex max-w-7xl items-center justify-between gap-3 px-4 py-2">
           <p class="font-semibold">{{ t('leftOver.notice', { date: d(store.clockAt, { dateStyle: 'medium' }) }) }}</p>
-          <button class="min-h-11 shrink-0 rounded-full bg-cobalt-800 px-4 font-semibold text-white" @click="dialog = 'newRound'">
+          <button class="min-h-11 shrink-0 rounded-full bg-navy-800 px-4 font-semibold text-white" @click="dialog = 'newRound'">
             {{ t('newRound.open') }}
           </button>
         </div>
       </div>
-      <p v-else-if="isMoving" class="bg-puffer-300 px-4 py-3 text-center font-semibold text-cobalt-900" aria-live="polite">
+      <p v-else-if="isMoving" class="bg-puffer-300 px-4 py-3 text-center font-semibold text-navy-900" aria-live="polite">
         {{ picked ? t('move.pickSeat', { name: picked.name }) : t('move.pickGuest') }}
       </p>
-      <div v-else-if="next.length" class="bg-cobalt-700">
+      <div v-else-if="next.length" class="bg-navy-700">
         <div class="mx-auto flex max-w-7xl items-center gap-2 px-4 py-1.5">
           <h2 class="shrink-0 font-semibold">
             <span class="sm:hidden">{{ t('next.short') }}</span>
@@ -40,16 +40,16 @@
           <ol class="flex min-w-0 flex-1 gap-1 sm:gap-3">
             <li v-for="({ guest, waitingMs }, index) in next" :key="guest.id" class="min-w-0" :class="{ 'shrink-0 max-w-[45%]': index === 0 }">
               <button
-                class="flex min-h-11 w-full items-center gap-1.5 rounded-full px-2 hover:bg-cobalt-600"
+                class="flex min-h-11 w-full items-center gap-1.5 rounded-full px-2 hover:bg-navy-600"
                 :aria-label="t('next.show', { name: guest.name })"
                 @click="showGuest(guest.id)"
               >
                 <span
-                  class="grid h-6 w-6 shrink-0 place-items-center rounded-full text-sm font-bold leading-none text-cobalt-900"
+                  class="grid h-6 w-6 shrink-0 place-items-center rounded-full text-sm font-bold leading-none text-navy-900"
                   :class="index === 0 ? 'bg-puffer-300' : 'bg-white'"
                 >{{ index + 1 }}</span>
                 <span class="truncate text-lg font-semibold">{{ guest.name }}</span>
-                <span v-if="store.totalCount" class="shrink-0 text-cobalt-300 max-lg:hidden">{{ t('next.waiting', { time: duration(waitingMs) }) }}</span>
+                <span v-if="store.totalCount" class="shrink-0 text-navy-300 max-lg:hidden">{{ t('next.waiting', { time: duration(waitingMs) }) }}</span>
               </button>
             </li>
           </ol>
@@ -65,10 +65,10 @@
 
       <div v-else-if="store.guests.length === 0" class="m-auto flex max-w-sm flex-col items-center gap-3 p-6 text-center">
         <GuestPlate seed="empty" class="w-32" />
-        <h2 class="mt-2 font-display text-3xl text-cobalt-800">{{ t('empty.title') }}</h2>
+        <h2 class="mt-2 font-display text-3xl text-navy-800">{{ t('empty.title') }}</h2>
         <p class="mb-3 text-lg">{{ t('empty.text') }}</p>
         <button class="button button-primary w-full" @click="dialog = 'add'"><AppIcon name="plus" />{{ t('addGuest.open') }}</button>
-        <button class="button w-full bg-enamel text-cobalt-800 hover:bg-enamel-line" @click="attempt(() => store.addGuests(REGULARS))">
+        <button class="button w-full bg-plate text-navy-800 hover:bg-plate-line" @click="attempt(() => store.addGuests(REGULARS))">
           {{ t('empty.addRegulars', { n: REGULARS.length }) }}
         </button>
       </div>
@@ -97,14 +97,14 @@
       </div>
     </main>
 
-    <footer v-if="store.guests.length" class="sticky bottom-0 [@media(max-height:500px)]:static z-30 border-t-2 border-enamel-line bg-enamel-tint pb-[env(safe-area-inset-bottom)]">
+    <footer v-if="store.guests.length" class="sticky bottom-0 [@media(max-height:500px)]:static z-30 border-t-2 border-plate-line bg-plate-tint pb-[env(safe-area-inset-bottom)]">
       <div class="mx-auto flex max-w-7xl gap-3 px-4 py-2.5 sm:justify-center">
         <button v-if="isMoving" class="button button-primary flex-1 sm:max-w-xs" @click="isMoving = false">{{ t('move.done') }}</button>
         <template v-else>
-          <button class="button min-w-0 flex-1 bg-enamel px-3 text-cobalt-800 hover:bg-enamel-line sm:max-w-xs" @click="dialog = 'add'">
+          <button class="button min-w-0 flex-1 bg-plate px-3 text-navy-800 hover:bg-plate-line sm:max-w-xs" @click="dialog = 'add'">
             <AppIcon name="plus" />{{ t('addGuest.open') }}
           </button>
-          <button class="button min-w-0 flex-1 bg-enamel px-3 text-cobalt-800 hover:bg-enamel-line sm:max-w-xs" @click="startMoving">
+          <button class="button min-w-0 flex-1 bg-plate px-3 text-navy-800 hover:bg-plate-line sm:max-w-xs" @click="startMoving">
             <AppIcon name="swap" />{{ t('move.start') }}
           </button>
         </template>

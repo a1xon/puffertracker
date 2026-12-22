@@ -1,15 +1,21 @@
+import { readFileSync } from 'node:fs'
+import { gunzipSync } from 'node:zlib'
 import { describe, expect, it } from 'vitest'
-import { createMash, createPlate, createPuffer } from '../app/stage/food'
-import { layOutTable } from '../app/stage/layout'
+import { createPlate, createPuffer } from '../app/stage/food'
+import { heapHeight, layOutTable } from '../app/stage/layout'
+import { buildPile, poseDistance } from '../app/stage/physics'
+import { packPiles, unpackPiles } from '../app/stage/piles'
+import { Puddle } from '../app/stage/sauce'
+import { PLATE_RADIUS } from '../app/stage/shapes'
 import { GRAMS_PER_PUFFER, KCAL_PER_PUFFER } from '../app/utils/contest'
 
 const TV = 1350 / 850
+const file = gunzipSync(readFileSync(new URL('../app/stage/piles.bin', import.meta.url)))
+const piles = unpackPiles(new Int16Array(Uint8Array.from(file).buffer))
 
-describe('one puffer with one spoon of Apfelmus', () => {
-  it('counts both', () => {
-    expect(KCAL_PER_PUFFER).toBe(220 + 30)
-    expect(GRAMS_PER_PUFFER).toBe(90 + 40)
-  })
+it('counts one puffer with one spoon of unsweetened Apfelmus', () => {
+  expect(KCAL_PER_PUFFER).toBe(220 + 17)
+  expect(GRAMS_PER_PUFFER).toBe(90 + 40)
 })
 
 describe('layOutTable', () => {
@@ -32,28 +38,67 @@ describe('layOutTable', () => {
     const counts = Array.from({ length: 12 }, () => 3)
     expect(layOutTable(counts, 0.6).columns).toBeLessThan(layOutTable(counts, TV).columns)
   })
+})
 
-  it('leaves more room behind a taller stack', () => {
-    const depth = (front: number) => {
-      const { spots } = layOutTable([20, 20, 20, 20, 20, 20, ...Array.from({ length: 6 }, () => front)], TV)
-      return spots.at(-1)!.z - spots[0]!.z
+describe('the recorded heaps', () => {
+  it('are twelve different ones of 30 puffers', () => {
+    expect(piles.map(pile => pile.size)).toEqual(Array.from({ length: 12 }, () => 30))
+    for (const count of [1, 5]) {
+      const looks = piles.map(pile => pile.poses(count).map(pose => [pose[0]!.toFixed(2), pose[2]!.toFixed(2)]).join())
+      expect(new Set(looks).size).toBe(12)
     }
-    expect(depth(19)).toBeGreaterThan(depth(1))
+  })
+
+  it('stay on the plate and below the height that the camera leaves room for', () => {
+    for (const pile of piles) {
+      for (let count = 1; count <= pile.size; count++) {
+        expect(pile.top(count)).toBeLessThan(heapHeight(count))
+        for (const pose of pile.poses(count)) expect(Math.hypot(pose[0]!, pose[2]!)).toBeLessThan(PLATE_RADIUS)
+      }
+    }
+  })
+
+  it('go on where the drop before ended', () => {
+    for (const pile of piles) {
+      for (let count = 2; count <= pile.size; count++) {
+        const before = pile.poses(count - 1)
+        const start = pile.poses(count, 0)
+        before.forEach((pose, index) => expect(poseDistance(pose, start[index]!)).toBeLessThan(0.03))
+      }
+    }
+  })
+})
+
+describe('the physics', () => {
+  const drops = buildPile(3, 3)
+
+  it('lets puffers rest on the plate and on each other', () => {
+    const [first, , third] = drops.map((drop, index) => drop.frames[drop.moving.indexOf(index)]!.at(-1)!)
+    expect(first![1]).toBeGreaterThan(0.08)
+    expect(first![1]).toBeLessThan(0.16)
+    expect(third![1]).toBeGreaterThan(first![1]!)
+  })
+
+  it('gives the same heap again, also after saving', () => {
+    expect(packPiles([buildPile(3, 3)])).toEqual(packPiles([drops]))
+    const [pile] = unpackPiles(packPiles([drops]))
+    expect(poseDistance(pile!.poses(3)[2]!, drops[2]!.frames[drops[2]!.moving.indexOf(2)]!.at(-1)!)).toBeLessThan(0.002)
   })
 })
 
 describe('the shapes', () => {
   it('contain no broken numbers', () => {
-    for (const shape of [createPuffer(1, false), createPuffer(2, true), createMash(1, false), createMash(2, true), createPlate()]) {
-      const positions = Array.from(shape.getAttribute('position').array)
-      expect(positions.length).toBeGreaterThan(300)
-      expect(positions.every(Number.isFinite)).toBe(true)
+    const puddle = new Puddle(4)
+    const widths = [1, 5, 14, 30].map((spoons) => {
+      puddle.update(spoons, 0)
+      puddle.geometry.computeBoundingBox()
+      const { min, max } = puddle.geometry.boundingBox!
+      return (max.x - min.x) * (max.z - min.z)
+    })
+    expect(widths).toEqual([...widths].sort((a, b) => a - b))
+    for (const shape of [createPuffer(1), createPlate(), puddle.geometry]) {
+      expect(Array.from(shape.getAttribute('position').array).every(Number.isFinite)).toBe(true)
       expect(Array.from(shape.getAttribute('normal').array).every(Number.isFinite)).toBe(true)
     }
-  })
-
-  it('are different for every puffer', () => {
-    const [a, b] = [1, 2].map(seed => Array.from(createPuffer(seed, true).getAttribute('position').array.slice(0, 3000)))
-    expect(a).not.toEqual(b)
   })
 })

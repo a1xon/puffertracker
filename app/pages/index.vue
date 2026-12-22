@@ -1,13 +1,13 @@
 <template>
-  <div ref="screen" class="display on-cobalt" :class="{ 'cursor-none': isFullscreen && isIdle }">
+  <div ref="screen" class="display on-navy" :class="{ 'cursor-none': isFullscreen && isIdle }">
     <header class="flex flex-wrap items-start justify-between gap-x-10 gap-y-3">
       <div class="min-w-0 flex-1 basis-80">
         <h1 class="headline font-display leading-[1.05]">{{ headline }}</h1>
-        <p class="remark mt-2 min-h-[1.4em] leading-snug text-cobalt-300">{{ comment }}</p>
+        <p class="remark mt-2 min-h-[1.4em] leading-snug text-navy-300">{{ comment }}</p>
       </div>
       <div v-if="store.totalCount" class="lg:text-right">
         <p class="total font-display leading-[1.05] text-puffer-300">{{ t('stats.puffers', { n: n(store.totalCount) }, store.totalCount) }}</p>
-        <p class="remark mt-2 text-cobalt-300">{{ totals }}</p>
+        <p class="remark mt-2 text-navy-300">{{ totals }}</p>
       </div>
     </header>
 
@@ -41,7 +41,7 @@
           <ol class="grid grid-cols-3 gap-x-4">
             <li v-for="({ guest, waitingMs }, index) in next" :key="guest.id" class="min-w-0">
               <span class="next-name block truncate font-bold leading-tight" :class="{ 'text-puffer-300': index === 0 }">{{ guest.name }}</span>
-              <span class="block leading-tight text-cobalt-300">{{ t('next.waiting', { time: duration(waitingMs) }) }}</span>
+              <span class="block leading-tight text-navy-300">{{ t('next.waiting', { time: duration(waitingMs) }) }}</span>
             </li>
           </ol>
         </section>
@@ -51,11 +51,11 @@
     </div>
     <div v-else class="flex flex-1 items-center justify-center">
       <p v-if="!store.isLoaded" class="remark">{{ store.loadFailed ? t('error.loadFailed') : t('loading') }}</p>
-      <NuxtLink v-else to="/control" class="button bg-puffer-300 text-cobalt-900 hover:bg-puffer-200">{{ t('display.addGuests') }}</NuxtLink>
+      <NuxtLink v-else to="/control" class="button bg-puffer-300 text-navy-900 hover:bg-puffer-200">{{ t('display.addGuests') }}</NuxtLink>
     </div>
 
     <footer v-show="!isFullscreen || !isIdle" class="controls" :class="{ 'controls-floating': isFullscreen }">
-      <p v-if="!isAwake" class="mr-auto text-cobalt-300">{{ t('display.mayTurnOff') }}</p>
+      <p v-if="!isAwake" class="mr-auto text-navy-300">{{ t('display.mayTurnOff') }}</p>
       <NuxtLink v-if="!isFullscreen" to="/control" class="screen-button">{{ t('display.openControl') }}</NuxtLink>
       <button v-if="isSupported" class="screen-button" @click="toggle">
         {{ isFullscreen ? t('display.exitFullScreen') : t('display.fullScreen') }}
@@ -142,7 +142,7 @@ const totalLine = computed<ChartLine[]>(() => [{
 @reference "~/assets/css/main.css";
 
 .display {
-  @apply flex min-h-dvh flex-col gap-5 overflow-y-auto bg-cobalt-800 p-4 text-white sm:p-6;
+  @apply flex min-h-dvh flex-col gap-5 overflow-y-auto bg-navy-800 p-4 text-white sm:p-6;
 }
 
 .headline,
@@ -201,7 +201,7 @@ const totalLine = computed<ChartLine[]>(() => [{
 }
 
 .screen-button {
-  @apply inline-flex min-h-11 items-center rounded-full bg-cobalt-700 px-5 font-semibold hover:bg-cobalt-600;
+  @apply inline-flex min-h-11 items-center rounded-full bg-navy-700 px-5 font-semibold hover:bg-navy-600;
 }
 
 /* On a TV or laptop everything fits on one screen, however many guests there are. */

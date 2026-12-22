@@ -5,16 +5,16 @@
   --font-display: 'Bagel Fat One', 'Atkinson Hyperlegible Next Variable', system-ui, sans-serif;
   --font-sans: 'Atkinson Hyperlegible Next Variable', system-ui, sans-serif;
 
-  /* Blue-rimmed enamel plates on a kitchen table, and what is on them. */
-  --color-enamel: #ffffff;
-  --color-enamel-tint: #e6edfc;
-  --color-enamel-line: #c3d1f4;
-  --color-cobalt-300: #a9bdf3;
-  --color-cobalt-400: #7c96e0;
-  --color-cobalt-600: #2347b5;
-  --color-cobalt-700: #1c3890;
-  --color-cobalt-800: #14286b;
-  --color-cobalt-900: #0e1d52;
+  /* White plates on a dark blue table, and what is on them. */
+  --color-plate: #ffffff;
+  --color-plate-tint: #eeeff2;
+  --color-plate-line: #d5d8de;
+  --color-navy-300: #b4bbc8;
+  --color-navy-400: #77829a;
+  --color-navy-600: #24365a;
+  --color-navy-700: #1b2a47;
+  --color-navy-800: #101a30;
+  --color-navy-900: #0a1122;
   --color-puffer-200: #fbe0a6;
   --color-puffer-300: #f8cc74;
   --color-puffer-400: #f0b03d;
@@ -25,7 +25,7 @@
 
 @layer base {
   html {
-    @apply bg-enamel-tint font-sans text-cobalt-900 antialiased;
+    @apply bg-plate-tint font-sans text-navy-900 antialiased;
     -webkit-tap-highlight-color: transparent;
   }
 
@@ -34,10 +34,10 @@
   }
 
   :focus-visible {
-    @apply outline-[3px] outline-offset-2 outline-cobalt-600;
+    @apply outline-[3px] outline-offset-2 outline-navy-600;
   }
 
-  .on-cobalt :focus-visible {
+  .on-navy :focus-visible {
     @apply outline-puffer-300;
   }
 }
@@ -49,11 +49,11 @@
   }
 
   .button-primary {
-    @apply bg-cobalt-600 text-white hover:bg-cobalt-700 active:bg-cobalt-800;
+    @apply bg-navy-600 text-white hover:bg-navy-700 active:bg-navy-800;
   }
 
   .button-plain {
-    @apply bg-enamel-tint text-cobalt-800 hover:bg-enamel-line active:bg-cobalt-300;
+    @apply bg-plate-tint text-navy-800 hover:bg-plate-line active:bg-navy-300;
   }
 
   .button-danger {

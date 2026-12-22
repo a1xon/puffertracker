@@ -16,7 +16,7 @@
     >
       <svg v-if="width && height" class="absolute inset-0 overflow-visible" :width="width" :height="height">
         <g v-for="tick in yTicks" :key="`y${tick}`">
-          <line :x1="LEFT" :x2="plotRight" :y1="y(tick)" :y2="y(tick)" class="stroke-cobalt-700" />
+          <line :x1="LEFT" :x2="plotRight" :y1="y(tick)" :y2="y(tick)" class="stroke-navy-700" />
           <text :x="LEFT - 10" :y="y(tick)" dy="0.35em" text-anchor="end" class="axis">{{ n(tick) }}</text>
         </g>
         <text v-for="tick in xTicks" :key="`x${tick}`" :x="x(tick)" :y="height - 4" text-anchor="middle" class="axis">{{ clock(tick) }}</text>
@@ -29,24 +29,24 @@
           fill="none"
           stroke-linejoin="round"
           stroke-linecap="round"
-          :class="line.isHighlighted ? 'stroke-puffer-400' : 'stroke-cobalt-400/70'"
+          :class="line.isHighlighted ? 'stroke-puffer-400' : 'stroke-navy-400/70'"
           :stroke-width="line.isHighlighted ? 3 : 2"
         />
 
-        <line v-if="cursorAt !== null" :x1="x(cursorAt)" :x2="x(cursorAt)" :y1="TOP" :y2="plotBottom" class="stroke-cobalt-300" />
+        <line v-if="cursorAt !== null" :x1="x(cursorAt)" :x2="x(cursorAt)" :y1="TOP" :y2="plotBottom" class="stroke-navy-300" />
 
         <g v-for="label in endLabels" :key="label.value">
-          <circle :cx="plotRight" :cy="y(label.value)" r="5" class="stroke-cobalt-800" stroke-width="2" :class="label.isHighlighted ? 'fill-puffer-400' : 'fill-cobalt-400'" />
+          <circle :cx="plotRight" :cy="y(label.value)" r="5" class="stroke-navy-800" stroke-width="2" :class="label.isHighlighted ? 'fill-puffer-400' : 'fill-navy-400'" />
           <text :x="plotRight + 12" :y="y(label.value)" dy="0.35em" class="fill-white font-semibold">{{ label.text }}</text>
         </g>
       </svg>
 
       <div
         v-if="cursorAt !== null"
-        class="pointer-events-none absolute top-0 z-10 rounded-xl bg-white px-3 py-2 text-base text-cobalt-900"
+        class="pointer-events-none absolute top-0 z-10 rounded-xl bg-white px-3 py-2 text-base text-navy-900"
         :style="x(cursorAt) > width / 2 ? { right: `${width - x(cursorAt) + 12}px` } : { left: `${x(cursorAt) + 12}px` }"
       >
-        <p class="mb-1 text-cobalt-700">{{ clock(cursorAt) }}</p>
+        <p class="mb-1 text-navy-700">{{ clock(cursorAt) }}</p>
         <p v-for="row in tooltipRows" :key="row.id" class="flex justify-between gap-4 whitespace-nowrap leading-snug">
           <span>{{ row.name }}</span><strong class="tabular-nums">{{ n(row.value) }}</strong>
         </p>
@@ -165,7 +165,7 @@ function moveCursor(direction: 1 | -1) {
 @reference "~/assets/css/main.css";
 
 .axis {
-  @apply fill-cobalt-300 text-base;
+  @apply fill-navy-300 text-base;
   font-variant-numeric: tabular-nums;
 }
 </style>

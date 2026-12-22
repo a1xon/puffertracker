@@ -7,6 +7,7 @@
     "build": "nuxt generate",
     "preview": "nuxt preview",
     "test": "vitest run",
+    "piles": "node scripts/bake-piles.ts",
     "typecheck": "nuxt typecheck",
     "postinstall": "nuxt prepare"
   },

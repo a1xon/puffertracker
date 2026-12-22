@@ -14,7 +14,7 @@
           <span class="label-name block truncate font-bold leading-tight" :class="{ 'text-puffer-300': guest.rank === 1 && guest.count }">
             {{ hasStarted ? t('display.place', { rank: guest.rank, name: guest.name }) : guest.name }}
           </span>
-          <span v-if="hasStarted" class="block truncate leading-tight text-cobalt-300">{{ note(guest) }}</span>
+          <span v-if="hasStarted" class="block truncate leading-tight text-navy-300">{{ note(guest) }}</span>
         </span>
       </li>
     </ol>
@@ -27,6 +27,7 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useGuestNote } from '~/composables/useGuestNote'
 import { tableAspect } from '~/stage/layout'
+import { loadPiles } from '~/stage/load'
 import { Stage } from '~/stage/stage'
 import type { LabelSpot } from '~/stage/stage'
 import type { RankedGuest } from '~/utils/contest'
@@ -47,6 +48,8 @@ const aspect = computed(() => tableAspect(props.guests.map(guest => guest.count)
 const hasStarted = computed(() => props.guests.some(guest => guest.count > 0))
 
 let stage: Stage | null = null
+// Watchers made after waiting are not stopped by Vue.
+const stops: (() => void)[] = []
 
 // The labels move with the plates on every frame, so they are placed without going through Vue.
 const labels = new Map<string, HTMLElement>()
@@ -68,22 +71,30 @@ function placeLabels(next: LabelSpot[]) {
   }
 }
 
-const show = () => stage?.setGuests(props.guests.map(guest => ({ id: guest.id, puffers: guest.logs.map(log => log.id) })))
+const show = () => stage?.setGuests(props.guests.map(guest => ({ id: guest.id, count: guest.count })))
 
-onMounted(() => {
+let isGone = false
+
+onMounted(async () => {
   try {
-    stage = new Stage(canvas.value!, placeLabels, () => motion.value === 'reduce')
+    const piles = await loadPiles()
+    if (isGone) return
+    stage = new Stage(canvas.value!, placeLabels, () => motion.value === 'reduce', piles)
   } catch (error) {
     console.error('No 3D in this browser', error)
     emit('unsupported')
     return
   }
-  watch([width, height], () => stage!.setSize(width.value, height.value), { immediate: true })
+  stops.push(watch([width, height], () => stage!.setSize(width.value, height.value), { immediate: true }))
   // Only a changed order or a changed count needs a new picture, not every second of the clock.
-  watch(() => props.guests.map(guest => [guest.id, ...guest.logs.map(log => log.id)].join()).join(';'), show, { immediate: true, flush: 'post' })
+  stops.push(watch(() => props.guests.map(guest => `${guest.id} ${guest.count}`).join(';'), show, { immediate: true, flush: 'post' }))
 })
 
-onBeforeUnmount(() => stage?.dispose())
+onBeforeUnmount(() => {
+  isGone = true
+  stops.forEach(stop => stop())
+  stage?.dispose()
+})
 </script>
 
 <style scoped>

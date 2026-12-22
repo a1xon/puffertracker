@@ -6,7 +6,7 @@
       <input
         ref="nameInput"
         v-model="name"
-        class="min-h-14 rounded-2xl border-2 border-cobalt-300 bg-enamel px-4 text-xl font-normal focus:border-cobalt-600 focus:outline-hidden"
+        class="min-h-14 rounded-2xl border-2 border-navy-300 bg-plate px-4 text-xl font-normal focus:border-navy-600 focus:outline-hidden"
         type="text"
         autocomplete="off"
         autocapitalize="words"
@@ -18,15 +18,15 @@
 
     <fieldset>
       <legend class="mb-1.5 font-semibold">{{ t('fields.gender') }}</legend>
-      <div class="grid grid-cols-[1fr_1fr_1.45fr] gap-1 rounded-full bg-enamel-tint p-1">
+      <div class="grid grid-cols-[1fr_1fr_1.45fr] gap-1 rounded-full bg-plate-tint p-1">
         <label v-for="option in genders" :key="option.label" class="cursor-pointer">
           <input v-model="gender" type="radio" class="peer sr-only" :value="option.value">
-          <span class="grid min-h-12 place-items-center rounded-full px-1 text-center font-semibold leading-tight peer-checked:bg-cobalt-600 peer-checked:text-white peer-focus-visible:outline peer-focus-visible:outline-[3px] peer-focus-visible:outline-offset-2 peer-focus-visible:outline-cobalt-600">
+          <span class="grid min-h-12 place-items-center rounded-full px-1 text-center font-semibold leading-tight peer-checked:bg-navy-600 peer-checked:text-white peer-focus-visible:outline peer-focus-visible:outline-[3px] peer-focus-visible:outline-offset-2 peer-focus-visible:outline-navy-600">
             {{ t(option.label) }}
           </span>
         </label>
       </div>
-      <p class="mt-1.5 text-cobalt-700">{{ t('fields.genderHint') }}</p>
+      <p class="mt-1.5 text-navy-700">{{ t('fields.genderHint') }}</p>
     </fieldset>
   </div>
 </template>

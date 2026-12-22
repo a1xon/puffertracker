@@ -22,7 +22,7 @@
         </button>
       </div>
 
-      <form class="flex flex-col gap-5 border-t-2 border-enamel-tint pt-5" @submit.prevent="saveFields">
+      <form class="flex flex-col gap-5 border-t-2 border-plate-tint pt-5" @submit.prevent="saveFields">
         <GuestFields v-model:name="name" v-model:gender="gender" />
         <button class="button button-primary" :disabled="!name.trim() || !hasChanges">{{ t('guestDialog.save') }}</button>
       </form>

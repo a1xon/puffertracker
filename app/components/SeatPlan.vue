@@ -136,17 +136,17 @@ function onClickCapture(event: MouseEvent) {
 @reference "~/assets/css/main.css";
 
 .seat {
-  @apply flex min-h-16 min-w-0 select-none items-center gap-3 rounded-full bg-enamel px-2 text-left;
+  @apply flex min-h-16 min-w-0 select-none items-center gap-3 rounded-full bg-plate px-2 text-left;
   touch-action: none;
 }
 
 .seat-free {
-  @apply border-2 border-dashed border-cobalt-300 bg-transparent text-cobalt-700;
+  @apply border-2 border-dashed border-navy-300 bg-transparent text-navy-700;
   touch-action: auto;
 }
 
 .seat-picked {
-  @apply bg-cobalt-600 text-white;
+  @apply bg-navy-600 text-white;
 }
 
 .seat-target {
@@ -154,7 +154,7 @@ function onClickCapture(event: MouseEvent) {
 }
 
 .seat-dragged {
-  @apply pointer-events-none z-30 bg-cobalt-600 text-white;
+  @apply pointer-events-none z-30 bg-navy-600 text-white;
 }
 
 @media (min-width: 640px) and (orientation: landscape) {

@@ -13,14 +13,14 @@
       <GuestPlate :count="guest.count" :seed="guest.id" class="cell-plate" />
       <span
         v-if="place"
-        class="absolute -left-0.5 -top-0.5 z-20 grid h-7 w-7 place-items-center rounded-full bg-cobalt-800 text-base font-bold leading-none text-white"
+        class="absolute -left-0.5 -top-0.5 z-20 grid h-7 w-7 place-items-center rounded-full bg-navy-800 text-base font-bold leading-none text-white"
         aria-hidden="true"
       >{{ place }}</span>
     </div>
 
     <div class="cell-text pointer-events-none">
       <p class="truncate text-lg font-bold leading-tight">{{ guest.name }}</p>
-      <p class="truncate leading-tight text-cobalt-700 max-sm:text-[0.9rem]">{{ statusText }}</p>
+      <p class="truncate leading-tight text-navy-700 max-sm:text-[0.9rem]">{{ statusText }}</p>
     </div>
 
     <div class="cell-buttons pointer-events-none relative">
@@ -100,7 +100,7 @@ const statusText = computed(() => {
 }
 
 .cell-next .cell-text p {
-  @apply text-cobalt-900;
+  @apply text-navy-900;
 }
 
 .cell-away .cell-plate {
@@ -108,8 +108,8 @@ const statusText = computed(() => {
 }
 
 .small-button {
-  @apply pointer-events-auto grid h-11 w-12 min-w-0 select-none place-items-center rounded-full bg-enamel text-cobalt-700 transition-colors;
-  @apply hover:bg-enamel-line active:bg-cobalt-300 disabled:cursor-not-allowed disabled:text-cobalt-300 disabled:hover:bg-enamel;
+  @apply pointer-events-auto grid h-11 w-12 min-w-0 select-none place-items-center rounded-full bg-plate text-navy-700 transition-colors;
+  @apply hover:bg-plate-line active:bg-navy-300 disabled:cursor-not-allowed disabled:text-navy-300 disabled:hover:bg-plate;
 }
 
 @media (min-width: 640px) and (orientation: landscape) {

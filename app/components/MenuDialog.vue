@@ -12,23 +12,23 @@
       <div class="-mx-2 flex flex-col">
         <NuxtLink to="/" class="menu-item">
           <span class="font-semibold">{{ t('menu.openDisplay') }}</span>
-          <span class="text-cobalt-700">{{ t('menu.openDisplayHint') }}</span>
+          <span class="text-navy-700">{{ t('menu.openDisplayHint') }}</span>
         </NuxtLink>
         <button class="menu-item" @click="run(() => store.setFrozen(!store.config.isFrozen))">
           <span class="font-semibold">{{ store.config.isFrozen ? t('frozen.resume') : t('menu.stop') }}</span>
-          <span class="text-cobalt-700">{{ store.config.isFrozen ? t('menu.resumeHint') : t('menu.stopHint') }}</span>
+          <span class="text-navy-700">{{ store.config.isFrozen ? t('menu.resumeHint') : t('menu.stopHint') }}</span>
         </button>
         <button class="menu-item" :disabled="store.guests.length === 0" @click="confirm = 'newRound'">
           <span class="font-semibold">{{ t('newRound.open') }}</span>
-          <span class="text-cobalt-700">{{ t('newRound.hint') }}</span>
+          <span class="text-navy-700">{{ t('newRound.hint') }}</span>
         </button>
         <button class="menu-item" :disabled="store.guests.length === 0" @click="confirm = 'deleteAll'">
           <span class="font-semibold text-danger">{{ t('deleteAll.open') }}</span>
-          <span class="text-cobalt-700">{{ t('deleteAll.hint') }}</span>
+          <span class="text-navy-700">{{ t('deleteAll.hint') }}</span>
         </button>
       </div>
 
-      <p class="text-cobalt-700">{{ store.isShared ? t('menu.shared') : t('menu.thisBrowserOnly') }}</p>
+      <p class="text-navy-700">{{ store.isShared ? t('menu.shared') : t('menu.thisBrowserOnly') }}</p>
     </template>
   </AppDialog>
 </template>
@@ -63,6 +63,6 @@ function run(change: () => Promise<unknown>) {
 
 .menu-item {
   @apply flex min-h-16 flex-col justify-center rounded-2xl px-3 py-2 text-left text-lg leading-snug transition-colors;
-  @apply hover:bg-enamel-tint active:bg-enamel-line disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-transparent;
+  @apply hover:bg-plate-tint active:bg-plate-line disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-transparent;
 }
 </style>

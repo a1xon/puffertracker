@@ -6,8 +6,8 @@ Counts who eats how many potato pancakes (Puffer) at a party.
 - `/` is for the TV. It shows a 3D table with one plate per guest and a stack of everything they ate,
   who gets the next puffer, and how the evening went.
 
-Every puffer comes with one large spoon of Apfelmus. Together they count as 250 kcal and 130 g:
-220 kcal and 90 g for the puffer, 30 kcal and 40 g for the Apfelmus.
+Every puffer comes with one large spoon of Apfelmus. Together they count as 237 kcal and 130 g:
+220 kcal and 90 g for the puffer, 17 kcal and 40 g for the Apfelmus (unsweetened).
 
 Any number of phones and screens can be open at once. They share one Supabase database and update live.
 There is no login: anyone with the address can count, and anyone can reset.
@@ -34,6 +34,7 @@ npm run dev
 | --- | --- |
 | `npm test` | Tests the rules, the seating and the saving of changes |
 | `npm run typecheck` | Checks types |
+| `npm run piles` | Works out again how the puffers fall and pile up, after a change to the physics |
 | `npm run build` | Builds the static site into `dist` |
 
 Netlify builds and serves the site using `netlify.toml`.

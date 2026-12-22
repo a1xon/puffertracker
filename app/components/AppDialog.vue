@@ -9,7 +9,7 @@
   >
     <div class="flex flex-col gap-5 p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] sm:p-7">
       <header class="flex items-start justify-between gap-3">
-        <h2 :id="titleId" class="min-w-0 break-words pt-1.5 font-display text-3xl leading-tight text-cobalt-800">{{ title }}</h2>
+        <h2 :id="titleId" class="min-w-0 break-words pt-1.5 font-display text-3xl leading-tight text-navy-800">{{ title }}</h2>
         <button class="button button-plain w-12 shrink-0 px-0" :aria-label="t('dialog.close')" @click="dialog?.close()">
           <AppIcon name="close" />
         </button>
@@ -39,7 +39,7 @@ defineExpose({ close: () => dialog.value?.close() })
 @reference "~/assets/css/main.css";
 
 .dialog {
-  @apply m-0 mt-auto max-h-[92dvh] w-full max-w-none overflow-y-auto overscroll-contain rounded-t-[1.75rem] bg-enamel p-0 text-cobalt-900;
+  @apply m-0 mt-auto max-h-[92dvh] w-full max-w-none overflow-y-auto overscroll-contain rounded-t-[1.75rem] bg-plate p-0 text-navy-900;
 }
 
 .dialog::backdrop {

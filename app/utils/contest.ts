@@ -43,9 +43,9 @@ export interface Suggestion {
   waitingMs: number
 }
 
-/** Every puffer comes with one large, heaped spoon of sweetened Apfelmus: 40 g at 75 kcal per 100 g. */
+/** Every puffer comes with one large, heaped spoon of unsweetened Apfelmus: 40 g at 43 kcal per 100 g. */
 const PUFFER = { grams: 90, kcal: 220 }
-const APFELMUS = { grams: 40, kcal: 30 }
+const APFELMUS = { grams: 40, kcal: 17 }
 export const GRAMS_PER_PUFFER = PUFFER.grams + APFELMUS.grams
 export const KCAL_PER_PUFFER = PUFFER.kcal + APFELMUS.kcal
 export const MINUTE = 60_000

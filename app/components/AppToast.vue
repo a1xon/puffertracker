@@ -1,9 +1,9 @@
 <template>
   <!-- A popover sits above open dialogs, where most errors come from. -->
-  <div ref="popover" popover="manual" class="toast on-cobalt" :class="{ 'toast-error': toast?.isError }" :role="toast?.isError ? 'alert' : 'status'">
+  <div ref="popover" popover="manual" class="toast on-navy" :class="{ 'toast-error': toast?.isError }" :role="toast?.isError ? 'alert' : 'status'">
     <template v-if="toast">
       <p class="min-w-0 flex-1 py-3 text-lg font-semibold leading-tight">{{ toast.message }}</p>
-      <button v-if="toast.action" class="min-h-12 shrink-0 rounded-full bg-white px-5 text-lg font-bold text-cobalt-800" @click="runAction">
+      <button v-if="toast.action" class="min-h-12 shrink-0 rounded-full bg-white px-5 text-lg font-bold text-navy-800" @click="runAction">
         {{ toast.action.label }}
       </button>
     </template>
@@ -34,7 +34,7 @@ function runAction() {
 @reference "~/assets/css/main.css";
 
 .toast {
-  @apply fixed inset-x-3 top-auto m-0 mx-auto w-auto max-w-2xl items-center gap-3 rounded-[1.75rem] bg-cobalt-900 py-2 pl-6 pr-2 text-white;
+  @apply fixed inset-x-3 top-auto m-0 mx-auto w-auto max-w-2xl items-center gap-3 rounded-[1.75rem] bg-navy-900 py-2 pl-6 pr-2 text-white;
   /* Takes the place of the footer buttons for a moment, so that it never covers a plate. */
   bottom: calc(0.25rem + env(safe-area-inset-bottom));
 }
