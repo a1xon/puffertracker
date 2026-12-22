@@ -145,9 +145,9 @@
     "onBreak": "macht Pause",
     "place": "{rank}. {name}",
     "addGuests": "Gäste eintragen",
+    "scan": "Auf dem Handy ansehen",
     "openControl": "Zum Zählen",
     "fullScreen": "Vollbild",
-    "exitFullScreen": "Vollbild beenden",
     "mayTurnOff": "Dieser Bildschirm kann von selbst ausgehen."
   }
 }

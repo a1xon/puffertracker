@@ -54,11 +54,14 @@
       <NuxtLink v-else to="/control" class="button bg-puffer-300 text-navy-900 hover:bg-puffer-200">{{ t('display.addGuests') }}</NuxtLink>
     </div>
 
+    <GuestCode v-if="isCodeShown" class="code" />
+
     <footer v-show="!isFullscreen || !isIdle" class="controls" :class="{ 'controls-floating': isFullscreen }">
-      <p v-if="!isAwake" class="mr-auto text-navy-300">{{ t('display.mayTurnOff') }}</p>
-      <NuxtLink v-if="!isFullscreen" to="/control" class="screen-button">{{ t('display.openControl') }}</NuxtLink>
-      <button v-if="isSupported" class="screen-button" @click="toggle">
-        {{ isFullscreen ? t('display.exitFullScreen') : t('display.fullScreen') }}
+      <p v-if="!isAwake" class="text-navy-300">{{ t('display.mayTurnOff') }}</p>
+      <button v-if="isSupported && !isFullscreen" class="screen-button" :aria-label="t('display.fullScreen')" :title="t('display.fullScreen')" @click="enter">
+        <svg viewBox="0 0 24 24" class="size-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5" />
+        </svg>
       </button>
     </footer>
   </div>
@@ -83,11 +86,15 @@ const { isAwake } = useKeepAwake()
 const store = useEventStore()
 
 const screen = ref<HTMLElement | null>(null)
-const { isSupported, isFullscreen, toggle } = useFullscreen(screen)
+const { isSupported, isFullscreen, enter } = useFullscreen(screen)
 const { idle: isIdle } = useIdle(3000)
 
 /** Turns false where 3D is missing or too slow, which then shows the flat rows. */
 const has3d = ref(true)
+
+/** Guests open the page early, so the code leaves 20 minutes after the first puffer. */
+const isCodeShown = computed(() => store.isLoaded
+  && (store.totalCount === 0 || (!store.isOver && store.clockAt - store.startedAt < 20 * MINUTE)))
 
 const next = computed(() => store.suggestions.slice(0, 3))
 
@@ -192,6 +199,10 @@ const totalLine = computed<ChartLine[]>(() => [{
   height: 16rem;
 }
 
+.code {
+  display: none;
+}
+
 .controls {
   @apply flex flex-wrap items-center justify-end gap-3;
 }
@@ -201,7 +212,16 @@ const totalLine = computed<ChartLine[]>(() => [{
 }
 
 .screen-button {
-  @apply inline-flex min-h-11 items-center rounded-full bg-navy-700 px-5 font-semibold hover:bg-navy-600;
+  @apply inline-flex size-11 items-center justify-center rounded-full bg-navy-700 hover:bg-navy-600;
+}
+
+/* Only where a phone can scan it and it covers nothing. */
+@media (min-width: 1280px) and (min-height: 700px) {
+  .code {
+    @apply fixed z-10 flex;
+    bottom: 1.4vw;
+    left: 2.6vw;
+  }
 }
 
 /* On a TV or laptop everything fits on one screen, however many guests there are. */
