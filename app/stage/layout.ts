@@ -7,7 +7,7 @@ export const CAMERA_ANGLE = 60 * Math.PI / 180
 const COLUMN_WIDTH = 3.75
 /** Free table in front of a plate for the guest's name. */
 export const LABEL_DEPTH = 1.25
-const GAP = 0.2
+const GAP = 0.45
 
 export interface Spot {
   x: number

@@ -27,10 +27,10 @@ export const FRAME_RATE = 20
 
 // --- The plate ---
 
-export const PLATE_RADIUS = 1.6
+export const PLATE_RADIUS = 1.45
 /** Height of the plate where the food lies. */
 export const PLATE_TOP = 0.06
-const WELL_RADIUS = 1.12
+const WELL_RADIUS = 1.02
 
 /** Height of the plate's upper side at this distance from its middle. */
 export function plateHeight(radius: number): number {
@@ -39,13 +39,13 @@ export function plateHeight(radius: number): number {
 }
 
 /** Where the puffers pile up, and where the Apfelmus is poured. */
-export const PILE_SPOT = { x: -0.42, z: -0.26 }
+export const PILE_SPOT = { x: -0.35, z: -0.22 }
 export const SAUCE_SPOT = { x: 0.74, z: 0.5 }
 
 // --- The puffers ---
 
 /** Radius of an average puffer. */
-export const PUFFER_RADIUS = 0.6
+export const PUFFER_RADIUS = 0.76
 
 export interface PufferShape {
   /** Half the thickness in the middle. */
@@ -62,7 +62,7 @@ export const PUFFER_SHAPES: PufferShape[] = Array.from({ length: 10 }, (_, index
   const turn = random() * Math.PI
   const size = mix(0.93, 1.07, random())
   return {
-    half: mix(0.05, 0.072, random()),
+    half: mix(0.04, 0.057, random()),
     outline(angle) {
       const x = Math.cos(angle)
       const z = Math.sin(angle)

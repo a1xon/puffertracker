@@ -124,7 +124,7 @@ export function createPuffer(shape: number): BufferGeometry {
   }
 
   for (const side of [1, -1] as const) {
-    for (let index = 0; index < (side === 1 ? 105 : 26); index++) {
+    for (let index = 0; index < (side === 1 ? 150 : 34); index++) {
       const angle = random() * TAU
       // The underside only shows near the edge.
       const share = side === 1 ? Math.sqrt(random()) * 0.95 : mix(0.7, 0.94, random())
@@ -136,8 +136,8 @@ export function createPuffer(shape: number): BufferGeometry {
     }
   }
   // Ends that stick out of the edge and turn crisp first.
-  for (let index = 0; index < 26; index++) {
-    const angle = (index + random()) / 26 * TAU
+  for (let index = 0; index < 32; index++) {
+    const angle = (index + random()) / 32 * TAU
     const share = mix(0.84, 0.95, random())
     const direction = angle + (random() < 0.5 ? 1 : -1) * mix(0.5, 1.5, random())
     shred(
@@ -152,13 +152,13 @@ export function createPuffer(shape: number): BufferGeometry {
 export function createPlate(): BufferGeometry {
   const steps = 26
   const upper = Array.from({ length: steps + 1 }, (_, index) => {
-    const radius = index < 4 ? index / 4 * 0.98 : mix(0.98, PLATE_RADIUS - 0.03, (index - 4) / (steps - 4))
+    const radius = index < 4 ? index / 4 * 0.88 : mix(0.88, PLATE_RADIUS - 0.03, (index - 4) / (steps - 4))
     return [radius, plateHeight(radius)] as const
   })
   const edge = plateHeight(PLATE_RADIUS - 0.03)
   const profile = [
     ...upper, [PLATE_RADIUS - 0.008, edge - 0.006], [PLATE_RADIUS, edge - 0.028], [PLATE_RADIUS - 0.02, edge - 0.055],
-    [1.2, 0.01], [1, 0],
+    [1.08, 0.01], [0.9, 0],
   ] as const
   const geometry = new LatheGeometry(profile.map(([x, y]) => new Vector2(x, y)).reverse(), 96)
   const glaze = new Color('#f1f4f9')
@@ -172,7 +172,7 @@ export function createPlate(): BufferGeometry {
     const radius = Math.hypot(x, z)
     // The edge of the well is a shade darker, so that an empty plate still looks like one.
     color.lerpColors(glaze, rim, smooth(PLATE_RADIUS - 0.09, PLATE_RADIUS - 0.02, radius))
-    const shade = 1 + noise.noise(x * 1.6, z * 1.6, 9.3) * 0.02 - 0.16 * Math.exp(-(((radius - 1.13) / 0.035) ** 2))
+    const shade = 1 + noise.noise(x * 1.6, z * 1.6, 9.3) * 0.02 - 0.16 * Math.exp(-(((radius - 1.03) / 0.035) ** 2))
     colors.push(color.r * shade, color.g * shade, color.b * shade)
   }
   geometry.setAttribute('color', new Float32BufferAttribute(colors, 3))

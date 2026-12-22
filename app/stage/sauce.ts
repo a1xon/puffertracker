@@ -24,7 +24,7 @@ const LIMITS = Array.from({ length: COLUMNS }, (_, column) => {
   const toPile = { x: PILE_SPOT.x - SAUCE_SPOT.x, z: PILE_SPOT.z - SAUCE_SPOT.z }
   const ahead = toPile.x * x + toPile.z * z
   const aside = Math.abs(toPile.x * z - toPile.z * x)
-  const reach = 0.55
+  const reach = 0.6
   const pile = ahead > 0 && aside < reach ? ahead - Math.sqrt(reach ** 2 - aside ** 2) : Infinity
   return Math.min(rim, pile)
 })
