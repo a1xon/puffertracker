@@ -115,7 +115,6 @@
   },
   "headline": {
     "noGuests": "Noch keine Gäste",
-    "noPuffers": "Wer isst den ersten Puffer?",
     "nobodyAte": "Niemand hat einen Puffer gegessen",
     "live": {
       "leader": "{name} führt mit {n} Puffern | {name} führt mit 1 Puffer | {name} führt mit {n} Puffern",

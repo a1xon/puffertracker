@@ -7,7 +7,7 @@ import { MINUTE, isCook } from '~/utils/contest'
 const COMMENT_TIME = 12_000
 const LONG_WAIT = 25 * MINUTE
 
-/** The headline above the race, and a remark below it that changes every few seconds. */
+/** The headline above the race, empty until somebody has eaten, and a remark below it that changes every few seconds. */
 export function useCommentary() {
   const { t } = useI18n()
   const store = useEventStore()
@@ -15,7 +15,7 @@ export function useCommentary() {
   const headline = computed(() => {
     const [first, ...rest] = store.ranking
     if (!first) return t('headline.noGuests')
-    if (first.count === 0) return store.config.isFrozen ? t('headline.nobodyAte') : t('headline.noPuffers')
+    if (first.count === 0) return store.config.isFrozen ? t('headline.nobodyAte') : ''
 
     const tied = rest.filter(guest => guest.rank === 1)
     const state = store.isOver ? 'final' : 'live'

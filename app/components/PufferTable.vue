@@ -30,9 +30,9 @@ import { tableAspect } from '~/stage/layout'
 import { loadPiles } from '~/stage/load'
 import { Stage } from '~/stage/stage'
 import type { LabelSpot } from '~/stage/stage'
-import type { RankedGuest } from '~/utils/contest'
+import type { PlacedGuest } from '~/utils/contest'
 
-const props = defineProps<{ guests: RankedGuest[] }>()
+const props = defineProps<{ guests: PlacedGuest[] }>()
 /** This browser cannot show 3D. */
 const emit = defineEmits<{ unsupported: [] }>()
 
@@ -44,7 +44,7 @@ const frame = ref<HTMLElement | null>(null)
 const canvas = ref<HTMLCanvasElement | null>(null)
 const { width, height } = useElementSize(frame)
 /** Three plates side by side on a phone, more where there is room. */
-const aspect = computed(() => tableAspect(props.guests.map(guest => guest.count), width.value < 560 ? 3 : 4))
+const aspect = computed(() => tableAspect(props.guests.map(guest => guest.placedCount), width.value < 560 ? 3 : 4))
 const hasStarted = computed(() => props.guests.some(guest => guest.count > 0))
 
 let stage: Stage | null = null
@@ -71,7 +71,7 @@ function placeLabels(next: LabelSpot[]) {
   }
 }
 
-const show = () => stage?.setGuests(props.guests.map(guest => ({ id: guest.id, count: guest.count })))
+const show = () => stage?.setGuests(props.guests.map(guest => ({ id: guest.id, count: guest.count, placedCount: guest.placedCount })))
 
 let isGone = false
 
@@ -86,8 +86,8 @@ onMounted(async () => {
     return
   }
   stops.push(watch([width, height], () => stage!.setSize(width.value, height.value), { immediate: true }))
-  // Only a changed order or a changed count needs a new picture, not every second of the clock.
-  stops.push(watch(() => props.guests.map(guest => `${guest.id} ${guest.count}`).join(';'), show, { immediate: true, flush: 'post' }))
+  // Only changed places or a changed count need a new picture, not every second of the clock.
+  stops.push(watch(() => props.guests.map(guest => `${guest.id} ${guest.count} ${guest.placedCount}`).join(';'), show, { immediate: true, flush: 'post' }))
 })
 
 onBeforeUnmount(() => {

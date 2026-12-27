@@ -5,6 +5,7 @@ Counts who eats how many potato pancakes (Puffer) at a party.
 - `/control` is for the phone or tablet at the stove. Tap a plate to count a puffer.
 - `/` is for the TV. It shows a 3D table with one plate per guest and a stack of everything they ate,
   who gets the next puffer, and how the evening went.
+  A new puffer lands at once. The plates change places only after ten seconds without a new one.
 
 Every puffer comes with one large spoon of Apfelmus. Together they count as 237 kcal and 130 g:
 220 kcal and 90 g for the puffer, 17 kcal and 40 g for the Apfelmus (unsweetened).

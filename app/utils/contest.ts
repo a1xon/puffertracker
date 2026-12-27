@@ -38,6 +38,11 @@ export interface RankedGuest extends Guest {
   rank: number
 }
 
+export interface PlacedGuest extends RankedGuest {
+  /** The count when the places were last given out. The table is laid out for this one. */
+  placedCount: number
+}
+
 export interface Suggestion {
   guest: Guest
   waitingMs: number
@@ -138,6 +143,15 @@ export function rankGuests(guests: Guest[]): RankedGuest[] {
     if (index === 0 || guest.count !== sorted[index - 1]!.count) rank = index + 1
     return { ...guest, rank }
   })
+}
+
+/** Everyone stays where they were in `places` (guest to count, in order). Whoever is new comes last. */
+export function keepPlaces(ranking: RankedGuest[], places: Map<string, number>): PlacedGuest[] {
+  const order = new Map([...places.keys()].map((id, index) => [id, index]))
+  const placeOf = (guest: RankedGuest) => order.get(guest.id) ?? order.size
+  return ranking
+    .map(guest => ({ ...guest, placedCount: places.get(guest.id) ?? guest.count }))
+    .sort((a, b) => placeOf(a) - placeOf(b))
 }
 
 /** The contest starts with the first puffer. Until then nobody has waited for anything. */

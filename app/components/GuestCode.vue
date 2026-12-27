@@ -1,12 +1,9 @@
 <!-- A QR code that opens this page on a guest's phone. -->
 <template>
-  <figure class="flex flex-col items-start gap-1.5">
-    <svg :viewBox="`0 0 ${code.size} ${code.size}`"
-      :width="width" :height="width" class="rounded-lg bg-plate-line" shape-rendering="crispEdges" role="img" :aria-label="t('display.scan')">
-      <path :d="path" class="fill-navy-900" />
-    </svg>
-    <figcaption class="whitespace-nowrap text-sm leading-tight text-navy-300">{{ t('display.scan') }}</figcaption>
-  </figure>
+  <svg :viewBox="`0 0 ${code.size} ${code.size}`"
+    :width="width" :height="width" class="rounded-lg bg-plate-line" shape-rendering="crispEdges" role="img" :aria-label="t('display.scan')">
+    <path :d="path" class="fill-navy-900" />
+  </svg>
 </template>
 
 <script setup lang="ts">

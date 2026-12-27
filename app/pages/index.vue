@@ -1,6 +1,6 @@
 <template>
   <div ref="screen" class="display on-navy" :class="{ 'cursor-none': isFullscreen && isIdle }">
-    <header class="flex flex-wrap items-start justify-between gap-x-10 gap-y-3">
+    <header v-if="headline" class="flex flex-wrap items-start justify-between gap-x-10 gap-y-3">
       <div class="min-w-0 flex-1 basis-80">
         <h1 class="headline font-display leading-[1.05]">{{ headline }}</h1>
         <p class="remark mt-2 min-h-[1.4em] leading-snug text-navy-300">{{ comment }}</p>
@@ -22,10 +22,10 @@
     </ul>
 
     <div v-else-if="store.guests.length" class="content" :class="{ 'content-table': has3d, 'content-alone': !store.totalCount }">
-      <PufferTable v-if="has3d" class="table-3d" :guests="store.ranking" @unsupported="has3d = false" />
+      <PufferTable v-if="has3d" class="table-3d" :guests="shownGuests" @unsupported="has3d = false" />
       <TransitionGroup v-else ref="race" tag="ol" name="race" class="race" :style="{ '--rows': store.ranking.length }">
         <RaceRow
-          v-for="guest in store.ranking"
+          v-for="guest in shownGuests"
           ref="rows"
           :key="guest.id"
           :guest="guest"
@@ -72,6 +72,7 @@ import { useElementSize, useFullscreen, useIdle } from '@vueuse/core'
 import { computed, ref } from 'vue'
 import type { ComponentPublicInstance } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { useCalmRanking } from '~/composables/useCalmRanking'
 import { useCommentary } from '~/composables/useCommentary'
 import { useKeepAwake } from '~/composables/useKeepAwake'
 import { useTimeText } from '~/composables/useTimeText'
@@ -84,6 +85,7 @@ const { duration } = useTimeText()
 const { headline, comment } = useCommentary()
 const { isAwake } = useKeepAwake()
 const store = useEventStore()
+const shownGuests = useCalmRanking()
 
 const screen = ref<HTMLElement | null>(null)
 const { isSupported, isFullscreen, enter } = useFullscreen(screen)

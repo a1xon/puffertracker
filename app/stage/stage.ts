@@ -18,6 +18,8 @@ import { BEND_GLSL, FRAME_RATE, PLATE_RADIUS, PLATE_TOP, PUFFER_SHAPES, SAUCE_SP
 export interface StageGuest {
   id: string
   count: number
+  /** The count that plates and camera make room for. It changes less often, so the table stays still while puffers fall. */
+  placedCount: number
 }
 
 /** Where a guest's name goes, in pixels: the middle of the space in front of the plate. */
@@ -41,6 +43,7 @@ interface Plate {
   turn: Quaternion
   tints: Color[]
   count: number
+  placedCount: number
   /** So many puffers lie still, and the next one is this many frames into its fall (0 when there is none). */
   settled: number
   frame: number
@@ -248,7 +251,7 @@ export class Stage {
     this.arrange(true)
   }
 
-  /** Shows these guests, the best first. New puffers fall from above, and those taken back rise again. */
+  /** Shows these guests in this order. New puffers fall from above, and those taken back rise again. */
   setGuests(guests: StageGuest[]) {
     const known = new Map(this.plates.map(plate => [plate.id, plate]))
     const isAtOnce = this.isFirst || this.isStill()
@@ -266,6 +269,7 @@ export class Stage {
     this.plates = guests.map((guest) => {
       const plate = known.get(guest.id)!
       plate.count = Math.min(guest.count, plate.pile.size)
+      plate.placedCount = Math.min(guest.placedCount, plate.pile.size)
       if (isAtOnce) {
         plate.settled = plate.poured = plate.spread = plate.count
         plate.frame = plate.heap = 0
@@ -307,7 +311,7 @@ export class Stage {
         const shade = mix(0.84, 1.1, random())
         return new Color(shade, shade * mix(0.9, 1.02, random()), shade * mix(0.82, 1.05, random()))
       }),
-      count: 0, settled: 0, frame: 0, poured: 0, spread: 0, heap: 0, pour: null, shown: '',
+      count: 0, placedCount: 0, settled: 0, frame: 0, poured: 0, spread: 0, heap: 0, pour: null, shown: '',
       from: new Vector3(NaN), to: new Vector3(NaN), movedAt: -Infinity,
     }
   }
@@ -316,7 +320,7 @@ export class Stage {
   private arrange(atOnce: boolean) {
     if (!this.width || !this.plates.length) return this.draw()
     const now = performance.now()
-    const { spots } = layOutTable(this.plates.map(plate => plate.count), this.width / this.height)
+    const { spots } = layOutTable(this.plates.map(plate => plate.placedCount), this.width / this.height)
 
     this.plates.forEach((plate, index) => {
       const { x, z } = spots[index]!
@@ -351,8 +355,8 @@ export class Stage {
 
   /** The closest view that shows every plate, stack and name. */
   private fit(): View {
-    const points = this.plates.flatMap(({ to, count }) => {
-      const top = heapHeight(count)
+    const points = this.plates.flatMap(({ to, placedCount }) => {
+      const top = heapHeight(placedCount)
       const front = to.z + PLATE_RADIUS + LABEL_DEPTH
       return [
         new Vector3(to.x - PLATE_RADIUS - 0.1, 0, front), new Vector3(to.x + PLATE_RADIUS + 0.1, 0, front),
